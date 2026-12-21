@@ -1,3 +1,4 @@
+import { type CSSProperties, useMemo } from 'react';
 import { type Scene } from '../lib/progress/scene-rules.ts';
 import { monogramFor } from '../lib/progress/standing-rules.ts';
 import { type CharacterLook, type CharacterPose, characterFrames } from './character-sprites.ts';
@@ -14,6 +15,7 @@ import {
   type Sprite,
   TROPHY,
 } from './pixel-sprites.ts';
+import { PRESS_FRAMES, PRESS_STAGE, pressFrames } from './press-sprites.ts';
 import { sceneArt } from './scene-sprites.ts';
 
 function PixelRects({ sprite }: { sprite: Sprite }) {
@@ -131,6 +133,27 @@ export function GymScene({ scene, label }: { scene: Scene | null; label: string 
       <SceneLayer sprite={still} className="scene-art" />
       {moves && <SceneLayer sprite={frames[0]} className="scene-frame" />}
       {moves && <SceneLayer sprite={frames[1]} className="scene-frame second" />}
+    </span>
+  );
+}
+
+interface PressSceneProps {
+  look: CharacterLook;
+  lifting: boolean;
+  clock: Pick<CSSProperties, 'animationDuration' | 'animationDelay'>;
+  label: string;
+}
+
+export function PressScene({ look, lifting, clock, label }: PressSceneProps) {
+  const frames = useMemo(() => pressFrames(look), [look]);
+  return (
+    <span className={lifting ? 'press-scene lifting' : 'press-scene'} role="img" aria-label={label}>
+      <SceneLayer sprite={PRESS_STAGE} className="press-layer" />
+      {PRESS_FRAMES.map((frame) => (
+        <span key={frame} className={`press-frame ${frame}`} style={clock}>
+          <SceneLayer sprite={frames[frame]} className="press-layer" />
+        </span>
+      ))}
     </span>
   );
 }

@@ -36,6 +36,7 @@ import { OtherAccountDraftNotice } from './OtherAccountDraftNotice.tsx';
 import { RestTimerBar } from './RestTimerBar.tsx';
 import { DiscardWorkoutDialog } from './DiscardWorkoutDialog.tsx';
 import { SavingWorkoutView } from './SavingWorkoutView.tsx';
+import { workoutTally } from './saving-drumroll-rules.ts';
 import { SessionRpeField } from './SessionRpeField.tsx';
 import { TodayView } from './TodayView.tsx';
 import { useExerciseList } from './use-exercise-list.ts';
@@ -179,6 +180,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   const {
     status: finishStatus,
     holding,
+    windowMs: finishWindowMs,
     retryNow,
     saveNow,
   } = useFinishSync({
@@ -244,7 +246,11 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   if (draft.finishedAt) {
     return (
       <SavingWorkoutView
+        key={`${draft.sessionId}:${draft.finishedAt}`}
         offline={offline}
+        windowMs={finishWindowMs}
+        finishedAt={draft.finishedAt}
+        drumroll={{ userId, standing, tally: workoutTally(draft.exercises, previews, bodyweightKg) }}
         deviceNotices={deviceNotices}
         finishStatus={finishStatus}
         holding={holding}
