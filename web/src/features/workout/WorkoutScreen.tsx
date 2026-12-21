@@ -71,6 +71,7 @@ import { workoutHelpKeys } from './workout-help.ts';
 import { deviceSaveProblemText, savingAtRisk, SETS_FULL_TEXT, WAITING_DRAFT_TEXT } from './workout-rules.ts';
 import { liftIdsToRecall, swappableLifts } from './workout-screen-rules.ts';
 import { donePreviewTotal } from './xp-preview.ts';
+import { XpFlight } from './XpFlight.tsx';
 
 interface WorkoutScreenProps {
   userId: string;
@@ -282,6 +283,8 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
     />
   );
   const currentSet = currentSetId(draft);
+  const { drop, latestDrop } = commands;
+  const tracked = trackedAfter(latestDrop?.setId ?? null);
   const lift: LiftCardContext = {
     draft,
     catalog: exercises,
@@ -373,7 +376,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
         </div>
       </header>
       <p className="visually-hidden" role="status">
-        {commands.latestDrop && <span key={commands.latestDrop.key}>{commands.latestDrop.announcement}</span>}
+        {latestDrop && <span key={latestDrop.key}>{latestDrop.announcement}</span>}
       </p>
       <p className="visually-hidden" role="status">
         {pickedExercise && <span key={pickedExercise.key}>{pickedExercise.name} added</span>}
@@ -456,9 +459,9 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
         <FinishStatus
           startedAt={draft.startedAt}
           doneSets={doneSetCount(draft)}
-          tracked={trackedAfter(commands.latestDrop?.setId ?? null)}
+          tracked={tracked}
           next={nextSet(draft, unitPref)}
-          drop={commands.drop}
+          drop={drop}
           restTimer={rest.timer}
           restChangedAt={rest.changedAt}
         />
@@ -472,6 +475,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
           lifter={(moment) => <RestLifter userId={userId} moment={moment} />}
           prompt={(moveFocusOn) => <NotifyPrompt userId={userId} onAnswered={moveFocusOn} />}
         />
+        {drop?.xpText && <XpFlight key={drop.key} text={drop.xpText} skillKey={tracked?.skillKey ?? null} />}
         {finishing.finishProblem && (
           <p className="problem" role="alert">
             {finishing.finishProblem}

@@ -101,3 +101,24 @@ test('without a standing the tracker shows the XP the skill gained', async ({ pa
   await bench.getByRole('button', { name: 'Done set 1' }).click();
   await expect(page.getByText(/^Chest \+~[\d,]+ XP$/)).toBeVisible();
 });
+
+test('the XP of a set flies from its Done button to the tracker', async ({ page }) => {
+  await register(page, uniqueUsername('flight'));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  const bench = await addExercise(page, 'bench', BENCH);
+  await page.clock.install();
+  const done = bench.getByRole('button', { name: 'Done set 1' });
+  await done.click();
+  const topAt = (progressMs: number) =>
+    page.locator('.xp-flight').evaluate((flight, currentTime) => {
+      for (const animation of flight.getAnimations()) {
+        animation.pause();
+        animation.currentTime = currentTime;
+      }
+      return flight.getBoundingClientRect().top;
+    }, progressMs);
+  const doneTop = (await done.boundingBox())!.y;
+  expect(Math.abs((await topAt(250)) - doneTop)).toBeLessThan(4);
+  const tracker = (await page.locator('.xp-tracker').boundingBox())!;
+  expect(Math.abs((await topAt(630)) - tracker.y)).toBeLessThan(12);
+});

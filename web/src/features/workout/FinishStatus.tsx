@@ -4,7 +4,6 @@ import { type NextSet } from './next-set-rules.ts';
 import { type ShownSetDrop } from './set-feedback-rules.ts';
 import { useRestOver } from './use-rest-over.ts';
 import { WorkoutClock } from './WorkoutClock.tsx';
-import { XpFlight } from './XpFlight.tsx';
 import { type TrackedSkill } from './xp-tracker-rules.ts';
 import { XpTracker } from './XpTracker.tsx';
 
@@ -56,7 +55,6 @@ export function FinishStatus({
         </span>{' '}
         <span>· {formatCount(doneSets, 'set')} done</span>
       </p>
-      {drop?.xpText && <XpFlight key={drop.key} text={drop.xpText} skillKey={tracked?.skillKey ?? null} />}
     </div>
   );
 }
