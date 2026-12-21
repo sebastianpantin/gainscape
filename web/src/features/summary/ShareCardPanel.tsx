@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { type Ref, useId, useState } from 'react';
 import { canSharePicture, sharePicture } from '../../lib/platform/share-picture.ts';
 import { useToast } from '../../lib/ui/toast.ts';
 import { shareCardAlt, shareCardFileName } from './share-card-rules.ts';
@@ -14,9 +14,10 @@ function sharesPictures(): boolean {
 interface ShareCardPanelProps extends ShareCardFacts {
   settled: boolean;
   lootWaiting: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
-export function ShareCardPanel({ settled, lootWaiting, ...facts }: ShareCardPanelProps) {
+export function ShareCardPanel({ settled, lootWaiting, headingRef, ...facts }: ShareCardPanelProps) {
   const headingId = useId();
   const { showToast } = useToast();
   const [canShare] = useState(sharesPictures);
@@ -30,7 +31,9 @@ export function ShareCardPanel({ settled, lootWaiting, ...facts }: ShareCardPane
 
   return (
     <section className="panel stack" aria-labelledby={headingId}>
-      <h2 id={headingId}>Share</h2>
+      <h2 id={headingId} ref={headingRef} tabIndex={-1}>
+        Share
+      </h2>
       <canvas
         ref={canvas}
         className="share-card"

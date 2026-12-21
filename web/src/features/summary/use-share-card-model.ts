@@ -15,16 +15,15 @@ import {
   weeklyGoalQuery,
 } from '../../lib/query/queries.ts';
 import { deviceLocalDate } from '../../lib/ui/date-bucket-rules.ts';
-import type { FinishSummary } from '../../offline/finish-outcome.ts';
 import { useCompanionPet } from '../workout/use-companion-pet.ts';
 import { useGymScene, useRecordDates } from '../workout/use-gym-scene.ts';
-import { type ShareCardModel, shareCardModel } from './share-card-rules.ts';
+import { type ShareCardInput, type ShareCardModel, shareCardModel } from './share-card-rules.ts';
 
 const FALLBACK_BADGE_COLOR: BadgeColor = 'gold';
 
 export interface ShareCardFacts {
   userId: string;
-  summary: FinishSummary;
+  summary: ShareCardInput['summary'];
   drops: readonly DropSummary[];
   items: readonly CatalogItem[];
   skills: readonly Skill[];

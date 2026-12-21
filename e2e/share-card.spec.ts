@@ -1,5 +1,14 @@
 import { type Page } from '@playwright/test';
-import { logBench, openLoot, openTab, register, uniqueUsername } from './support/app.ts';
+import {
+  logBench,
+  openHistory,
+  openLatestWorkout,
+  openLoot,
+  openTab,
+  register,
+  setRow,
+  uniqueUsername,
+} from './support/app.ts';
 import { activeDropsOfLatestSession } from './support/db.ts';
 import { sharesOf, stubShareSheet } from './support/device.ts';
 import { expect, test } from './support/fixtures.ts';
@@ -62,6 +71,26 @@ test('the picture keeps the loot secret until the chest is open', async ({ page 
   await expect(picture(page)).toHaveAccessibleName(showsADrop, { timeout: 10_000 });
   await expect(sharePanel(page).getByText('Open your loot to add the best drop.')).toHaveCount(0);
   await expect(shareButton(page)).toBeEnabled();
+});
+
+test('a past workout can be shared too, but not while it has unsaved changes', async ({ page }) => {
+  await stubShareSheet(page, 'shares');
+  await register(page, uniqueUsername('sc_past'));
+  await logBench(page);
+  await openHistory(page);
+  await openLatestWorkout(page);
+
+  const makePicture = page.getByRole('button', { name: 'Share this workout' });
+  await makePicture.click();
+  await expect(sharePanel(page).getByRole('heading', { name: 'Share' })).toBeFocused();
+  await expect(picture(page)).toHaveAccessibleName(/, \+[\d,]+ XP, Chest level \d+/);
+  await shareButton(page).click();
+  expect((await sharesOf(page)).flatMap(({ files }) => files.map(({ type }) => type))).toEqual(['image/png']);
+
+  const reps = setRow(page, 1).getByRole('spinbutton', { name: /^Reps, set \d+$/ });
+  await reps.fill('4');
+  await expect(sharePanel(page)).toHaveCount(0);
+  await expect(makePicture).toHaveCount(0);
 });
 
 test('a browser that cannot share files saves the picture instead', async ({ page }) => {
