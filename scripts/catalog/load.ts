@@ -47,8 +47,9 @@ export interface CatalogExercise {
 export interface CatalogDayExercise {
   exercise: string;
   sets: number;
-  repsMin: number;
-  repsMax: number;
+  repsMin: number | null;
+  repsMax: number | null;
+  durationS: number | null;
 }
 
 export interface CatalogDay {
@@ -57,9 +58,12 @@ export interface CatalogDay {
   exercises: CatalogDayExercise[];
 }
 
+export type CatalogProgramCategory = 'rehab';
+
 export interface CatalogProgram {
   key: string;
   name: string;
+  category: CatalogProgramCategory | null;
   days: CatalogDay[];
 }
 
@@ -160,9 +164,15 @@ export interface CatalogQuest {
   rewardXp: CatalogQuestReward[];
 }
 
+export interface CatalogGarminActivityType {
+  key: string;
+  exercise: string;
+}
+
 export interface CatalogData {
   skills: CatalogSkill[];
   exercises: CatalogExercise[];
+  garminActivityTypes: CatalogGarminActivityType[];
   programs: CatalogProgram[];
   challenges: CatalogChallenge[];
   quests: CatalogQuest[];
@@ -213,12 +223,19 @@ const programsSchema = z.array(
   z.strictObject({
     key: z.string(),
     name: z.string(),
+    category: z.enum(['rehab']).optional(),
     days: z.array(
       z.strictObject({
         key: z.string(),
         name: z.string(),
         exercises: z.array(
-          z.strictObject({ exercise: z.string(), sets: z.int(), reps_min: z.int(), reps_max: z.int() }),
+          z.strictObject({
+            exercise: z.string(),
+            sets: z.int(),
+            reps_min: z.int().optional(),
+            reps_max: z.int().optional(),
+            duration_s: z.int().optional(),
+          }),
         ),
       }),
     ),
@@ -364,9 +381,12 @@ const dropTablesSchema = z.array(
   }),
 );
 
+const garminActivityTypesSchema = z.array(z.strictObject({ key: z.string(), exercise: z.string() }));
+
 export interface CatalogSources {
   skills: unknown;
   exercises: unknown;
+  garminActivityTypes: unknown;
   programs: unknown;
   gear: unknown;
   challenges: unknown;
@@ -380,6 +400,7 @@ export function readCatalogSources(): CatalogSources {
   return {
     skills: read('skills'),
     exercises: read('exercises'),
+    garminActivityTypes: read('garmin_activity_types'),
     programs: read('programs'),
     gear: read('gear'),
     challenges: read('challenges'),
@@ -503,17 +524,20 @@ export function expandCatalog(sources: CatalogSources): CatalogData {
               tracksDistance: exercise.cardio.distance ?? true,
             },
     })),
+    garminActivityTypes: garminActivityTypesSchema.parse(sources.garminActivityTypes),
     programs: programsSchema.parse(sources.programs).map((program) => ({
       key: program.key,
       name: program.name,
+      category: program.category ?? null,
       days: program.days.map((day) => ({
         key: day.key,
         name: day.name,
         exercises: day.exercises.map((entry) => ({
           exercise: entry.exercise,
           sets: entry.sets,
-          repsMin: entry.reps_min,
-          repsMax: entry.reps_max,
+          repsMin: entry.reps_min ?? null,
+          repsMax: entry.reps_max ?? null,
+          durationS: entry.duration_s ?? null,
         })),
       })),
     })),

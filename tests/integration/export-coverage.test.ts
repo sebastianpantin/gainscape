@@ -18,6 +18,8 @@ const SECTION_OF_USER_TABLE: Record<string, string> = {
   exercise_notes: 'exerciseNotes',
   exercises: 'customExercises',
   friendships: 'friendships',
+  garmin_activities: 'garminActivities',
+  garmin_exercise_picks: 'garminExercisePicks',
   item_ledger: 'itemLedger',
   lift_goals: 'liftGoals',
   loot_rolls: 'lootRolls',
@@ -49,7 +51,9 @@ const SECTION_OF_CHILD_TABLE: Record<string, string> = {
   program_enrollment_events: 'programEnrollmentEvents',
 };
 
-const NOT_EXPORTED_CHILD_TABLES: Record<string, string> = {};
+const NOT_EXPORTED_CHILD_TABLES: Record<string, string> = {
+  garmin_activity_types: 'catalog seed data that maps Garmin types to built-in exercises, never to a custom one',
+};
 
 afterAll(async () => {
   await db.end();

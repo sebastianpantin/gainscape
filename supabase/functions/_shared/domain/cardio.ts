@@ -1,5 +1,6 @@
 import type { BalanceConfig } from './balance.ts';
-import { roundTo } from './math.ts';
+import { isWholeNumberBetween, roundTo } from './math.ts';
+import { MAX_SESSION_DURATION_S } from './session-timing.ts';
 import {
   CARDIO_EFFORT_LEVELS,
   type CardioEffortLevel,
@@ -16,7 +17,7 @@ export const METRES_PER_KM = 1000;
 export const MOBILITY_SKILL_KEY = 'mobility';
 
 export const CARDIO_BOUNDS = Object.freeze({
-  steadyDurationS: Object.freeze({ min: 60, max: 14_400 }),
+  steadyDurationS: Object.freeze({ min: 60, max: MAX_SESSION_DURATION_S }),
   intervalDurationS: Object.freeze({ min: 5, max: 14_400 }),
   intervalRounds: Object.freeze({ min: 1, max: 100 }),
   intervalWorkS: Object.freeze({ min: 5, max: 3600 }),
@@ -28,6 +29,16 @@ const DEFAULT_CARDIO_EFFORT: CardioEffortLevel = 'moderate';
 
 export function intervalDurationSeconds(interval: CardioInterval): number {
   return interval.rounds * interval.workS + (interval.rounds - 1) * interval.restS;
+}
+
+export function isLoggableInterval(interval: CardioInterval): boolean {
+  const { intervalWorkS, intervalRestS, intervalRounds, intervalDurationS } = CARDIO_BOUNDS;
+  return (
+    isWholeNumberBetween(interval.workS, intervalWorkS.min, intervalWorkS.max) &&
+    isWholeNumberBetween(interval.restS, intervalRestS.min, intervalRestS.max) &&
+    isWholeNumberBetween(interval.rounds, intervalRounds.min, intervalRounds.max) &&
+    isWholeNumberBetween(intervalDurationSeconds(interval), intervalDurationS.min, intervalDurationS.max)
+  );
 }
 
 export function boutDurationSeconds(bout: { durationS: number; interval: CardioInterval | null }): number {

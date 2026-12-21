@@ -154,9 +154,13 @@ describe('cardio catalog', () => {
     expect(holds).toEqual([
       { key: 'dead_hang', modality: 'lift', load_type: 'bodyweight', measure: 'time' },
       { key: 'farmers_carry', modality: 'lift', load_type: 'external', measure: 'distance' },
+      { key: 'isometric_leg_extension', modality: 'lift', load_type: 'external', measure: 'time' },
+      { key: 'isometric_wrist_extension', modality: 'lift', load_type: 'external', measure: 'time' },
+      { key: 'isometric_wrist_flexion', modality: 'lift', load_type: 'external', measure: 'time' },
       { key: 'plate_pinch', modality: 'lift', load_type: 'external', measure: 'time' },
       { key: 'suitcase_carry', modality: 'lift', load_type: 'external', measure: 'distance' },
       { key: 'towel_hang', modality: 'lift', load_type: 'bodyweight', measure: 'time' },
+      { key: 'wall_sit', modality: 'lift', load_type: 'bodyweight_plus', measure: 'time' },
     ]);
   });
 
@@ -201,6 +205,16 @@ describe('cardio catalog', () => {
       { key: 'endurance', share_bp: 5000 },
       { key: 'agility', share_bp: 5000 },
     ]);
+  });
+
+  it('seeds every Garmin activity type on a built-in cardio exercise', async () => {
+    const rows = await db`
+      select t.key, e.key as exercise, e.modality, e.owner_user_id
+      from public.garmin_activity_types t join public.exercises e on e.id = t.exercise_id`;
+    expect(Object.fromEntries(rows.map((row) => [row.key, row.exercise]))).toEqual(
+      Object.fromEntries(loadCatalogData().garminActivityTypes.map((type) => [type.key, type.exercise])),
+    );
+    expect(rows.every((row) => row.modality === 'cardio' && row.owner_user_id === null)).toBe(true);
   });
 
   it('re-applies the seed over itself with the modality lock in place', async () => {

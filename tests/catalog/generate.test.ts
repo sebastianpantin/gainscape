@@ -142,6 +142,10 @@ describe('catalog generator', () => {
     expect(
       holds.map(({ key, measure, loadType, variationOf, shares }) => [key, measure, loadType, variationOf, shares]),
     ).toEqual([
+      ['isometric_wrist_flexion', 'time', 'external', null, [{ skill: 'grip', shareBp: 10000 }]],
+      ['isometric_wrist_extension', 'time', 'external', null, [{ skill: 'grip', shareBp: 10000 }]],
+      ['wall_sit', 'time', 'bodyweight_plus', null, [{ skill: 'legs', shareBp: 10000 }]],
+      ['isometric_leg_extension', 'time', 'external', null, [{ skill: 'legs', shareBp: 10000 }]],
       [
         'farmers_carry',
         'distance',
@@ -176,6 +180,18 @@ describe('catalog generator', () => {
     );
   });
 
+  it('renders a timed hold program slot with its duration and no reps, and the rehab category', () => {
+    const statements = renderStatements(loadCatalogData());
+    const programs = statements.find((statement) => statement.startsWith('insert into public.programs'))!;
+    expect(programs).toContain('(id, key, owner_user_id, name, category)');
+    expect(programs).toContain(`'golfers_elbow_rehab', null, 'Golfer''s Elbow Rehab', 'rehab')`);
+    expect(programs).toContain(`'ppl', null, 'Push / Pull / Legs', null)`);
+    const slots = statements.find((statement) => statement.startsWith('insert into public.program_day_exercises'))!;
+    expect(slots).toContain('target_reps_min, target_reps_max, target_duration_s)');
+    expect(slots).toMatch(/, 5, null, null, 45\)/);
+    expect(slots).toMatch(/, 3, 15, 15, null\)/);
+  });
+
   it('renders the skill modality and the cardio exercise columns', () => {
     const statements = renderStatements(loadCatalogData());
     const skills = statements.find((statement) => statement.startsWith('insert into public.skills'))!;
@@ -206,6 +222,20 @@ describe('catalog generator', () => {
       `'barbell_bench_press', 'Barbell Bench Press', 'lift', 'external', 'barbell', null, null, null, null, null, true, 'reps')`,
     );
     expect(exercises).toContain('modality = excluded.modality');
+  });
+
+  it('replaces the whole Garmin activity type table, each type keyed by its exercise id, after the exercises', () => {
+    const statements = renderStatements(loadCatalogData());
+    const cleared = statements.indexOf('delete from public.garmin_activity_types;');
+    const mapping = statements[cleared + 1];
+    expect(cleared).toBeGreaterThan(
+      statements.findIndex((statement) => statement.startsWith('insert into public.exercises')),
+    );
+    expect(mapping.startsWith('insert into public.garmin_activity_types (key, exercise_id) values\n')).toBe(true);
+    expect(mapping).toContain(`('treadmill_running', ${idFor(catalogNames.exercise('running')).raw})`);
+    expect(mapping).toContain(`('stair_climbing', ${idFor(catalogNames.exercise('stair_climber')).raw})`);
+    expect(mapping.match(/^ {2}\(/gm)).toHaveLength(13);
+    expect(mapping).not.toContain('on conflict');
   });
 
   it('seeds the curated strength library with its variations', () => {

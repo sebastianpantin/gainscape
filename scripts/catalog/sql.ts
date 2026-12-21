@@ -251,11 +251,17 @@ export function renderStatements(catalog: CatalogData): string[] {
         exercise.shares.map((share) => [exerciseId(exercise.key), skillId(share.skill), share.shareBp]),
       ),
     ),
+    'delete from public.garmin_activity_types;',
+    insert(
+      'garmin_activity_types',
+      ['key', 'exercise_id'],
+      catalog.garminActivityTypes.map((type) => [type.key, exerciseId(type.exercise)]),
+    ),
     insert(
       'programs',
-      ['id', 'key', 'owner_user_id', 'name'],
-      catalog.programs.map((program) => [programId(program.key), program.key, null, program.name]),
-      upsertSuffix(['key', 'name'], true),
+      ['id', 'key', 'owner_user_id', 'name', 'category'],
+      catalog.programs.map((program) => [programId(program.key), program.key, null, program.name, program.category]),
+      upsertSuffix(['key', 'name', 'category'], true),
     ),
     'delete from public.program_days where program_id in (select id from public.programs where owner_user_id is null);',
     insert(
@@ -270,7 +276,7 @@ export function renderStatements(catalog: CatalogData): string[] {
     ),
     insert(
       'program_day_exercises',
-      ['day_id', 'position', 'exercise_id', 'target_sets', 'target_reps_min', 'target_reps_max'],
+      ['day_id', 'position', 'exercise_id', 'target_sets', 'target_reps_min', 'target_reps_max', 'target_duration_s'],
       days.flatMap(({ program, day }) =>
         day.exercises.map((entry, position) => [
           dayId(program.key, day.key),
@@ -279,6 +285,7 @@ export function renderStatements(catalog: CatalogData): string[] {
           entry.sets,
           entry.repsMin,
           entry.repsMax,
+          entry.durationS,
         ]),
       ),
     ),

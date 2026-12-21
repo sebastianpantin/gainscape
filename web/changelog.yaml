@@ -1,3 +1,39 @@
+- prs: [259]
+  version: 0.31.0
+  date: 2026-11-27
+  title: Rehab
+  items:
+    - New Rehab programs for golfer's elbow, tennis elbow, the Achilles tendon, the patellar tendon and the rotator cuff. Find them under Rehab on the Programs screen, copy one and start its daily routine from Train.
+    - Programs can now plan timed holds, like a 45-second wall sit. In the program editor, a hold gets a Seconds field instead of reps. A program with a timed hold starts from Train and can't be followed.
+    - Log how much a set hurt, from 0 to 10. Choose Log pain in the set's menu. Your pain shows in History, where you can change it later. Pain never changes your XP, records or loot.
+    - New exercises for rehab, including eccentric and reverse wrist curls, wrist pronation and supination, isometric wrist holds, eccentric heel drops, wall sits and external and internal rotations.
+- prs: [256, 257]
+  version: 0.30.1
+  date: 2026-11-25
+  title: Back after a break
+  items:
+    - Coming back to a lift after more than 8 weeks away now starts fresh. Your first session back sets a new strength estimate from what you actually lift, instead of measuring you against your old numbers, so the XP from that session reflects how hard it really was.
+- prs: [245, 247, 248, 254]
+  version: 0.30.0
+  date: 2026-11-25
+  title: Import from Garmin
+  items:
+    - Bring your Garmin workouts into Gainscape. In Settings, under Garmin, choose a .fit file you exported from Garmin Connect. An Import review shows what is in it, and nothing is saved until you confirm.
+    - Runs, rides, swims, walks and other cardio become workouts with their time and distance, and a structured interval workout keeps its intervals. They earn XP and records like workouts you log yourself. Anything older than 7 days is saved as history only.
+    - Strength workouts come in too. The review shows the sets your watch recorded in groups. Pick the exercise for each group, or skip it, and Gainscape remembers your pick for next time. If the watch recorded no weight for a set, you can fill it in.
+    - The review watches for repeats. Activities you already imported or deleted are greyed out, and one that overlaps a workout you logged is marked as a possible duplicate.
+    - A cardio set can now last up to 12 hours instead of 4, so a long walk or hike fits.
+- prs: [242, 243]
+  version: 0.29.0
+  date: 2026-11-18
+  title: A gym that lives
+  items:
+    - Your character now reacts to your training. They lift after a workout today, flex after a record and doze on a bench when you have been away for a few days.
+    - Your character fills out as you level up. Arms and Shoulders build the arms, and Chest, Back, Legs and Core build the frame.
+    - Your gym gathers equipment. Each skill that reaches level 20 brings its own piece, from a bench for Chest to a kettlebell for Core, and Train tells you when something new arrives.
+    - There is more to tap in the gym. Your active quest hangs as a scroll, loot you have not opened waits as a chest, and a weekly streak lights a torch that burns higher the longer it lasts.
+    - Trophies show how fresh your records are, gold for this week, silver for this month and bronze after that. Quests can now earn up to six pennants.
+    - The gym moves. The torch flickers, clouds drift, stars and city lights twinkle, and it snows in winter. The install tip now sits below Start workout, so Start is always on the first screen.
 - prs: [214, 215, 216, 217, 218]
   version: 0.28.0
   date: 2026-11-15

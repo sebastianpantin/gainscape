@@ -1,11 +1,12 @@
 import {
   boutDurationSeconds,
   CARDIO_BOUNDS,
-  intervalDurationSeconds,
+  isLoggableInterval,
   METRES_PER_KM,
   SECONDS_PER_MINUTE,
 } from '@domain/cardio.ts';
 import { roundTo } from '@domain/math.ts';
+import { MAX_SESSION_DURATION_S } from '@domain/session-timing.ts';
 import {
   CARDIO_EFFORT_LEVELS,
   CARDIO_RECORD_KINDS,
@@ -73,15 +74,6 @@ function isLoggableDistance(distanceM: number | null): boolean {
   return distanceM === null || (Number.isFinite(distanceM) && distanceM >= min && distanceM <= max);
 }
 
-function isLoggableInterval(interval: CardioInterval): boolean {
-  return (
-    isWithin(interval.workS, CARDIO_BOUNDS.intervalWorkS) &&
-    isWithin(interval.restS, CARDIO_BOUNDS.intervalRestS) &&
-    isWithin(interval.rounds, CARDIO_BOUNDS.intervalRounds) &&
-    isWithin(intervalDurationSeconds(interval), CARDIO_BOUNDS.intervalDurationS)
-  );
-}
-
 export function isLoggableBout(bout: BoutValues): boolean {
   const timing =
     bout.interval === null
@@ -95,11 +87,11 @@ export function distanceFromInput(value: number | null, unit: DistanceUnit): num
   return clampedDistanceM(unitToDistanceM(value, unit));
 }
 
-export const BOUTS_FULL_TEXT = 'Bouts in one workout can add up to at most 4 hours.';
+export const BOUTS_FULL_TEXT = `Bouts in one workout can add up to at most ${MAX_SESSION_DURATION_S / SECONDS_PER_HOUR} hours.`;
 
 export function boutSecondsLeft(bouts: readonly Pick<BoutValues, 'durationS' | 'interval'>[]): number {
   const totalS = bouts.reduce((sum, bout) => sum + boutDurationSeconds(bout), 0);
-  return CARDIO_BOUNDS.steadyDurationS.max - totalS;
+  return MAX_SESSION_DURATION_S - totalS;
 }
 
 export function canAddBout(bouts: readonly Pick<BoutValues, 'durationS' | 'interval'>[]): boolean {
@@ -114,13 +106,14 @@ export function formatDuration(durationS: number): string {
   return parts.filter(Boolean).join(' ') || '0 s';
 }
 
+export function describeInterval({ rounds, workS, restS }: CardioInterval): string {
+  const rest = restS === 0 ? '' : ` / ${formatDuration(restS)} rest`;
+  return `${rounds} × ${formatDuration(workS)}${rest}`;
+}
+
 export function describeBout(bout: BoutValues, unit: DistanceUnit): string {
   const distance = bout.distanceM === null ? [] : [formatDistance(bout.distanceM, unit)];
-  if (bout.interval !== null) {
-    const { rounds, workS, restS } = bout.interval;
-    const rest = restS === 0 ? '' : ` / ${formatDuration(restS)} rest`;
-    return [`${rounds} × ${formatDuration(workS)}${rest}`, ...distance].join(' · ');
-  }
+  if (bout.interval !== null) return [describeInterval(bout.interval), ...distance].join(' · ');
   const pace = bout.distanceM === null ? [] : [formatPace(bout.durationS, bout.distanceM, unit)];
   return [formatDuration(bout.durationS), ...distance, ...pace].join(' · ');
 }

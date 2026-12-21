@@ -55,7 +55,7 @@ How hard the lifter says a set was, logged as an effort level, reps in reserve (
 _Avoid_: rating, difficulty, intensity
 
 **1RM estimate**:
-The heaviest single rep the server believes the lifter can do on a lift, worked out from their recent sets. A lift has none until its first session is done.
+The heaviest single rep the server believes the lifter can do on a lift, worked out from their recent sets. A lift has none until its first session is done, and loses it after 56 days without a working set of that lift; the next session with the lift learns it again.
 _Avoid_: max, PR, e1RM (in prose)
 
 **Estimated RIR**:
@@ -69,6 +69,10 @@ _Avoid_: hard reps, counted reps
 **Flag**:
 The mark on a set whose Effort claims it was harder than the Estimated RIR allows, so the 1RM estimate uses the estimate's floor instead of the claim. A Flag never changes XP, and the top of the Effort scale is never Flagged.
 _Avoid_: cheat, penalty, untrusted set
+
+**Pain**:
+How much a set hurt, logged as a whole number from 0 to 10, for rehab such as golfer's elbow. Pain is optional on every Set kind and is an Input value that never changes a Derived value: XP, the 1RM estimate, Records and loot ignore it, and an Edit that changes only pain keeps the set's drops.
+_Avoid_: discomfort, injury score
 
 **Record**:
 A personal best the server awards on a set: a rep max, most reps, or a best Cardio or Hold.
@@ -135,6 +139,24 @@ _Avoid_: level, phase
 **Retest**:
 A single heavy set a Slot asks for after its last Stage fails, which resets its Reference from the reps done.
 _Avoid_: test set, max-out
+
+## Garmin
+
+**Garmin activity**:
+A workout recorded by a Garmin watch, as Garmin stores it, before or without becoming a Session.
+_Avoid_: external workout, import
+
+**Import**:
+Turning Garmin activities into Sessions, either automatically when Garmin sends one or from a file the user picks. An imported Session earns by the same rules as a logged one.
+_Avoid_: sync (sync is a Draft reaching the server)
+
+**Import review**:
+The list of Garmin activities from a file, where the user picks which ones become Sessions and under which exercise. Nothing is saved until the user confirms.
+_Avoid_: staging, pending imports
+
+**Set group**:
+Consecutive sets of a Garmin strength activity that Garmin put under the same exercise category. The user gives each Set group one exercise in the Import review, or skips it.
+_Avoid_: exercise block, superset
 
 ## App
 

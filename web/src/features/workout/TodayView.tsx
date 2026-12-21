@@ -107,7 +107,6 @@ export function TodayView({
           This workout was saved in another tab.
         </p>
       )}
-      <InstallCard userId={userId} />
       <TrainingHero
         userId={userId}
         standing={standing}
@@ -139,6 +138,7 @@ export function TodayView({
         Freestyle: add exercises as you go.
       </p>
       <WeeklyRecapCard userId={userId} today={today} trainedDates={trainedDates} />
+      <InstallCard userId={userId} />
       {followCardShown && (
         <FollowProgramCard
           programs={featured}
