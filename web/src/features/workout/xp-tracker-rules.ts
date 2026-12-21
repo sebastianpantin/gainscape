@@ -7,9 +7,12 @@ export interface SkillXpPart {
   xp: number;
 }
 
-export interface TrackerInput {
+interface EarnedXp {
   exercises: readonly { sets: readonly { id: string; done: boolean }[] }[];
   skillXp: readonly (readonly (readonly SkillXpPart[])[])[];
+}
+
+export interface TrackerInput extends EarnedXp {
   standingXp: ReadonlyMap<string, number> | null;
   skillNames: ReadonlyMap<string, string>;
   lastSetId: string | null;
@@ -30,8 +33,19 @@ function mostGained(parts: readonly SkillXpPart[]): SkillXpPart {
   return parts.reduce((most, part) => (part.xp > most.xp ? part : most));
 }
 
-function gainOf(skillKey: string, parts: readonly SkillXpPart[]): number {
-  return parts.reduce((sum, part) => (part.skillKey === skillKey ? sum + part.xp : sum), 0);
+function earningSets({ exercises, skillXp }: EarnedXp): { id: string; parts: readonly SkillXpPart[] }[] {
+  return exercises.flatMap((exercise, exerciseIndex) =>
+    exercise.sets.flatMap((set, setIndex) => {
+      const parts = skillXp[exerciseIndex]?.[setIndex] ?? [];
+      return set.done && parts.length > 0 ? [{ id: set.id, parts }] : [];
+    }),
+  );
+}
+
+function gainOf(skillKey: string, earning: readonly { parts: readonly SkillXpPart[] }[]): number {
+  return earning
+    .flatMap(({ parts }) => parts)
+    .reduce((sum, part) => (part.skillKey === skillKey ? sum + part.xp : sum), 0);
 }
 
 export function trackedSkill({
@@ -41,16 +55,11 @@ export function trackedSkill({
   skillNames,
   lastSetId,
 }: TrackerInput): TrackedSkill | null {
-  const earning = exercises.flatMap((exercise, exerciseIndex) =>
-    exercise.sets.flatMap((set, setIndex) => {
-      const parts = skillXp[exerciseIndex]?.[setIndex] ?? [];
-      return set.done && parts.length > 0 ? [{ id: set.id, parts }] : [];
-    }),
-  );
+  const earning = earningSets({ exercises, skillXp });
   const last = earning.find((set) => set.id === lastSetId) ?? earning.at(-1);
   if (last === undefined) return null;
   const { skillKey } = mostGained(last.parts);
-  const gainedXp = earning.reduce((sum, set) => sum + gainOf(skillKey, set.parts), 0);
+  const gainedXp = gainOf(skillKey, earning);
   const named = { skillKey, skillName: skillNames.get(skillKey) ?? labelOfKey(skillKey), gainedXp };
   const startXp = standingXp?.get(skillKey);
   if (startXp === undefined)
@@ -66,9 +75,9 @@ export function trackedSkill({
   };
 }
 
-export function levelledUpBy(tracked: TrackedSkill, setParts: readonly SkillXpPart[]): boolean {
-  if (tracked.xp === null || tracked.level === null) return false;
-  return levelForXp(tracked.xp - gainOf(tracked.skillKey, setParts)) < tracked.level;
+export function levelsUpFrom(before: EarnedXp, { skillKey, gainedXp, xp, level }: TrackedSkill): boolean {
+  if (xp === null || level === null) return false;
+  return levelForXp(xp - gainedXp + gainOf(skillKey, earningSets(before))) < level;
 }
 
 export function trackerText({

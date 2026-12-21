@@ -7,6 +7,7 @@ import {
   effectiveLoadForNewSet,
   type ExerciseDef,
   FULL_SHARE_BASIS_POINTS,
+  type GearLoadout,
   HOLD_BOUNDS,
   type HoldSetInput,
   type LiftExerciseDef,
@@ -259,6 +260,7 @@ export interface PreviewContext {
   recordBaseline: RecordBaseline | null;
   sharesOf?: (exerciseId: string) => readonly ActivityShare[];
   skillOrder?: readonly string[];
+  gearLoadout?: GearLoadout;
   cfg?: BalanceConfig;
 }
 
@@ -289,6 +291,7 @@ export function previewDraft(
     recordBaseline,
     sharesOf = () => UNSPLIT_SHARES,
     skillOrder = [],
+    gearLoadout = {},
     cfg = DEFAULT_BALANCE,
   }: PreviewContext,
 ): DraftPreview {
@@ -308,7 +311,7 @@ export function previewDraft(
   const runSession = (inputs: SetInput[], records: RecordState = NO_RECORDS) => {
     const { nextState, outputs } = processSession(
       { skillXp: {}, bodyweightKg, records },
-      { id: PREVIEW_SESSION_ID, startedAt: PREVIEW_STARTED_AT, sets: inputs },
+      { id: PREVIEW_SESSION_ID, startedAt: PREVIEW_STARTED_AT, sets: inputs, gearLoadout },
       cfg,
       { catalog, strength: strength ?? {} },
     );

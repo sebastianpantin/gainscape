@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_LEVEL, xpForLevel } from '@domain/index.ts';
 import {
-  levelledUpBy,
+  levelsUpFrom,
   type SkillXpPart,
   trackedSkill,
   type TrackerInput,
@@ -116,18 +116,31 @@ describe('trackerText', () => {
   });
 });
 
-describe('levelledUpBy', () => {
-  const parts = [chest(30), arms(20)];
+describe('levelsUpFrom', () => {
+  const firstSetOnly = [{ sets: [set('a'), set('b', false)] }, { sets: [set('c', false)] }];
+  const tracked = (standing: number, overrides: Partial<TrackerInput> = {}) =>
+    trackedSkill(input({ standingXp: new Map([['chest', standing]]), ...overrides }))!;
 
-  it('is true only when this set carried the skill over a level', () => {
-    const at = (xp: number) => trackedSkill(input({ standingXp: new Map([['chest', xp]]) }))!;
-    expect(levelledUpBy(at(xpForLevel(22) - 90), parts)).toBe(true);
-    expect(levelledUpBy(at(xpForLevel(22) - 61), parts)).toBe(true);
-    expect(levelledUpBy(at(xpForLevel(22) - 60), parts)).toBe(false);
-    expect(levelledUpBy(at(xpForLevel(22) - 91), parts)).toBe(false);
+  it('is true only when the draft before the set was still below the level', () => {
+    const before = { exercises: firstSetOnly, skillXp: input().skillXp };
+    expect(levelsUpFrom(before, tracked(xpForLevel(22) - 90))).toBe(true);
+    expect(levelsUpFrom(before, tracked(xpForLevel(22) - 61))).toBe(true);
+    expect(levelsUpFrom(before, tracked(xpForLevel(22) - 60))).toBe(false);
+    expect(levelsUpFrom(before, tracked(xpForLevel(22) - 91))).toBe(false);
+  });
+
+  it('announces a level once when the new set changes what the earlier sets earn', () => {
+    const lowered = [[[chest(50)], [chest(30)]], [[]]];
+    const after = tracked(xpForLevel(22) - 60, { skillXp: lowered });
+    expect(after.level).toBe(22);
+    expect(levelsUpFrom({ exercises: firstSetOnly, skillXp: [[[chest(60)], []], [[]]] }, after)).toBe(false);
+
+    const raised = [[[chest(70)], [chest(5)]], [[]]];
+    const reached = tracked(xpForLevel(22) - 65, { skillXp: raised });
+    expect(levelsUpFrom({ exercises: firstSetOnly, skillXp: [[[chest(60)], []], [[]]] }, reached)).toBe(true);
   });
 
   it('is false without a standing', () => {
-    expect(levelledUpBy(trackedSkill(input({ standingXp: null }))!, parts)).toBe(false);
+    expect(levelsUpFrom({ exercises: [], skillXp: [] }, trackedSkill(input({ standingXp: null }))!)).toBe(false);
   });
 });

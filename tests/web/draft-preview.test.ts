@@ -3,6 +3,7 @@ import {
   type Catalog,
   DEFAULT_BALANCE,
   type ExerciseStrength,
+  type GearLoadout,
   processSession,
   type SetInput,
   type SetResult,
@@ -281,7 +282,7 @@ describe('previewDraft skill split', () => {
   const skillOrder = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'endurance'];
   const sharesOf = (exerciseId: string) => (exerciseId === 'bench' ? benchShares : []);
 
-  function serverSkillXp(sets: DraftSet[]) {
+  function serverSkillXp(sets: DraftSet[], gearLoadout: GearLoadout = {}) {
     const catalog: Catalog = {
       skills: skillOrder.map((key, sortOrder) => ({ id: key, key, sortOrder, combatWeight: 0 })),
       exercises: new Map([
@@ -308,7 +309,7 @@ describe('previewDraft skill split', () => {
     }));
     const { outputs } = processSession(
       { skillXp: {}, bodyweightKg: BODYWEIGHT_KG },
-      { id: 'server', startedAt: '2026-10-01T10:00:00.000Z', sets: inputs },
+      { id: 'server', startedAt: '2026-10-01T10:00:00.000Z', sets: inputs, gearLoadout },
       DEFAULT_BALANCE,
       { catalog, strength: trained },
     );
@@ -331,6 +332,17 @@ describe('previewDraft skill split', () => {
     expect(skillXp[0].map((parts) => parts.reduce((sum, part) => sum + part.xp, 0))).toEqual(
       previews[0].map((preview) => preview.xp),
     );
+  });
+
+  it('adds the bonus of worn gear to the skills, as the server does, and leaves the XP of the sets as it was', () => {
+    const sets = [liftSet(80, 5), liftSet(82.5, 5), liftSet(77.5, 7)];
+    const gearLoadout: GearLoadout = { gloves: 'ascendant', sleeves: 'rookie' };
+    const draft = { exercises: [lift('bench', 'external', sets)] };
+    const bare = previewDraft(draft, context({ sharesOf, skillOrder }));
+    const geared = previewDraft(draft, context({ sharesOf, skillOrder, gearLoadout }));
+    expect(geared.skillXp[0]).toEqual(serverSkillXp(sets, gearLoadout));
+    expect(geared.skillXp).not.toEqual(bare.skillXp);
+    expect(geared.previews).toEqual(bare.previews);
   });
 
   it('gives cardio its activity skills', () => {

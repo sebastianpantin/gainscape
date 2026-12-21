@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { type EquippedGear, gearLoadoutOf } from '../../lib/collection/gear-rules.ts';
 import { type Exercise } from '../../lib/exercises/catalog-rules.ts';
 import type { UnitPref } from '../../lib/profile/profile-rules.ts';
 import { type Standing } from '../../lib/progress/standing-rules.ts';
@@ -8,7 +9,7 @@ import { type SetEditChange } from './draft-edit-commands.ts';
 import { becomesRecord, type PreviewRecord } from './record-preview.ts';
 import { type SetFeedback, setFeedback } from './set-feedback-rules.ts';
 import { type DraftPreview, previewDraft, type PreviewContext, type SetPreview } from './xp-preview.ts';
-import { levelledUpBy, type SkillXpPart, type TrackedSkill, trackedSkill } from './xp-tracker-rules.ts';
+import { levelsUpFrom, type TrackedSkill, trackedSkill } from './xp-tracker-rules.ts';
 
 const NO_PREVIEW: DraftPreview = { previews: [], records: [], skillXp: [] };
 
@@ -43,6 +44,7 @@ interface WorkoutPreviewsOptions {
   baseline: SessionBaseline | null;
   bodyweightKg: number | null;
   standing: Standing | null;
+  wornGear: readonly EquippedGear[];
   unit: UnitPref;
 }
 
@@ -64,6 +66,7 @@ export function useWorkoutPreviews({
   baseline,
   bodyweightKg,
   standing,
+  wornGear,
   unit,
 }: WorkoutPreviewsOptions): WorkoutPreviews {
   const strength = baseline?.strength ?? null;
@@ -81,8 +84,9 @@ export function useWorkoutPreviews({
       recordBaseline,
       sharesOf,
       skillOrder: known.skillOrder,
+      gearLoadout: gearLoadoutOf(wornGear),
     });
-  }, [exercises, strength, bodyweightKg, recordBaseline, known.skillOrder]);
+  }, [exercises, strength, bodyweightKg, recordBaseline, known.skillOrder, wornGear]);
   const { previews, records, skillXp } = useMemo(
     () => (draft === null ? NO_PREVIEW : previewOf(draft)),
     [draft, previewOf],
@@ -99,9 +103,10 @@ export function useWorkoutPreviews({
   const trackedAfter = (setId: string | null) =>
     draft === null ? null : trackedIn(draft, { previews, records, skillXp }, setId);
 
-  const levelUpIn = (next: DraftDays, preview: DraftPreview, setId: string, parts: readonly SkillXpPart[]) => {
-    const tracked = trackedIn(next, preview, setId);
-    return tracked !== null && levelledUpBy(tracked, parts) ? `${tracked.skillName} level ${tracked.level}` : null;
+  const levelUpBetween = (previous: DraftDays, next: DraftDays, setId: string) => {
+    const tracked = trackedIn(next, previewOf(next), setId);
+    const before = { exercises: previous.exercises, skillXp: previewOf(previous).skillXp };
+    return tracked !== null && levelsUpFrom(before, tracked) ? `${tracked.skillName} level ${tracked.level}` : null;
   };
 
   const feedbackFor = ({ previous, next, setId, place, vibrate, sound }: SetChange) => {
@@ -115,10 +120,7 @@ export function useWorkoutPreviews({
       record: () => previewAfter().records[exerciseIndex][setIndex],
       becameRecord: () =>
         becomesRecord(previewOf(previous).records, previous.exercises, previewAfter().records, next.exercises, setId),
-      levelUp: () => {
-        const preview = previewAfter();
-        return levelUpIn(next, preview, setId, preview.skillXp[exerciseIndex][setIndex]);
-      },
+      levelUp: () => levelUpBetween(previous, next, setId),
       vibrate,
       sound,
       unit,

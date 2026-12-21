@@ -1,10 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { ScreenSkeleton } from '../../components/ScreenSkeleton.tsx';
 import { TermHelpRow } from '../../components/TermHelpRow.tsx';
 import { formatXp } from '../../lib/format.ts';
+import { type EquippedGear } from '../../lib/collection/gear-rules.ts';
+import { loadoutQuery } from '../../lib/query/queries.ts';
 import { deviceStorage } from '../../lib/platform/keyed-store.ts';
 import { useIsOffline, useOnlineSignal } from '../../lib/platform/use-online.ts';
 import { usePreferences } from '../../lib/profile/preferences.ts';
@@ -72,6 +74,8 @@ import { deviceSaveProblemText, savingAtRisk, SETS_FULL_TEXT, WAITING_DRAFT_TEXT
 import { liftIdsToRecall, swappableLifts } from './workout-screen-rules.ts';
 import { donePreviewTotal } from './xp-preview.ts';
 import { XpFlight } from './XpFlight.tsx';
+
+const NO_GEAR: readonly EquippedGear[] = [];
 
 interface WorkoutScreenProps {
   userId: string;
@@ -155,6 +159,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   const strength = useExerciseStrength(userId);
   const sessionBaseline = useSessionBaseline(userId, draft?.startedAt ?? null, onlineSignal);
   const bodyweightKg = useLatestBodyweight(userId);
+  const wornGear = useQuery(loadoutQuery(userId)).data?.slots ?? NO_GEAR;
   const start = useWorkoutStart({ userId, exercises, startWorkout, adjustProgram });
   const { previews, records, trackedAfter, feedbackFor } = useWorkoutPreviews({
     exercises,
@@ -162,6 +167,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
     baseline: sessionBaseline,
     bodyweightKg,
     standing: standing.status === 'ready' ? standing.standing : null,
+    wornGear,
     unit: unitPref,
   });
   const commands = useWorkoutCommands({

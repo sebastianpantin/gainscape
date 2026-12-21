@@ -3,8 +3,19 @@ import { expect, test } from './support/fixtures.ts';
 import { expectNoAxeViolations } from './support/a11y.ts';
 import { failRequests, restTable } from './support/network.ts';
 import { recordVibrations, takeVibrations } from './support/device.ts';
-import { setSkillXp } from './support/db.ts';
-import { addExercise, logBench, openTab, register, setRow, uniqueUsername } from './support/app.ts';
+import { equipGear, grantItems, setSkillXp } from './support/db.ts';
+import {
+  addExercise,
+  chooseFromMenu,
+  finishWorkout,
+  logBench,
+  logExercise,
+  openTab,
+  register,
+  setRow,
+  skillCard,
+  uniqueUsername,
+} from './support/app.ts';
 
 const BENCH = 'Barbell Bench Press';
 const LOGGED = /^Barbell Bench Press, set 1 logged, about [\d,]+ XP(?:\. Predicted Chest level \d+)?$/;
@@ -91,6 +102,30 @@ test('the tracker above Finish counts to the next level of the skill the last se
 
   await bench.getByRole('button', { name: 'Done set 1' }).click();
   await expect(tracker).toHaveCount(0);
+});
+
+test('the tracker counts to the level the saved workout reaches, the bonus of worn gear and a superset included', async ({
+  page,
+}) => {
+  const username = uniqueUsername('trackgear');
+  await register(page, username);
+  await setSkillXp(username, 'chest', xpForLevel(60));
+  await grantItems(username, { ascendant_gloves: 1 });
+  await equipGear(username, 'ascendant_gloves');
+  await page.reload();
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await logExercise(page, 'overhead', 'Overhead Press', [{ weightKg: 40, reps: 7 }]);
+  await logExercise(page, 'bench', BENCH, [
+    { weightKg: 60, reps: 9 },
+    { weightKg: 62.5, reps: 7 },
+  ]);
+  await chooseFromMenu(page, 'Overhead Press', 'Superset with next');
+  const tracker = page.getByText(/^Chest 60 ~[\d,]+ XP to 61$/);
+  await expect(tracker).toBeVisible();
+  const predicted = (await tracker.textContent())!.replace('Chest 60 ~', '');
+  await finishWorkout(page);
+  await openTab(page, 'Skills');
+  await expect(skillCard(page, 'Chest')).toContainText(predicted);
 });
 
 test('without a standing the tracker shows the XP the skill gained', async ({ page }) => {
