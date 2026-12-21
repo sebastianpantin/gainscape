@@ -84,6 +84,7 @@ export function useShareCardModel(
         ),
         pet,
         scene,
+        bodyweightKg: profile.data?.loaded.bodyweightKg ?? null,
       }),
     );
     if (next !== shown) setShown(next);

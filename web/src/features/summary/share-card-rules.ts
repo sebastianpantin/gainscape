@@ -24,6 +24,7 @@ export interface ShareCardInput {
   look: CharacterLook;
   pet: CatalogItem | null;
   scene: Scene | null;
+  bodyweightKg: number | null;
 }
 
 export type ShareCardMood = 'plain' | 'bright' | 'grand';
@@ -66,10 +67,20 @@ function estimatedOneRepMaxKg(record: PersonalRecordSummary): number {
   return record.kind === 'cardio' ? 0 : (record.loadKg ?? 0) * (1 + record.reps / 30);
 }
 
-function bestRecord(records: readonly PersonalRecordSummary[]): PersonalRecordSummary | undefined {
-  return [...records].sort(
-    (left, right) =>
-      relativeRecordGain(right) - relativeRecordGain(left) || estimatedOneRepMaxKg(right) - estimatedOneRepMaxKg(left),
+function bestRecord({
+  summary,
+  exercises,
+  bodyweightKg,
+}: Pick<ShareCardInput, 'summary' | 'exercises' | 'bodyweightKg'>): PersonalRecordSummary | undefined {
+  const gainOf = (record: PersonalRecordSummary) => {
+    const exercise = exercises.find(({ id }) => id === record.exerciseId);
+    const liftsBody = exercise?.modality === 'lift' && exercise.loadType === 'bodyweight_plus';
+    const totalLoadKg =
+      liftsBody && record.kind === 'rep_max' && bodyweightKg !== null ? bodyweightKg + (record.loadKg ?? 0) : null;
+    return relativeRecordGain(record, totalLoadKg);
+  };
+  return [...summary.prs].sort(
+    (left, right) => gainOf(right) - gainOf(left) || estimatedOneRepMaxKg(right) - estimatedOneRepMaxKg(left),
   )[0];
 }
 
@@ -121,7 +132,7 @@ function shownDuration({ startedAt, endedAt }: ShareCardInput['summary']): strin
 
 export function shareCardModel(input: ShareCardInput): ShareCardModel {
   const { summary, localDate, skills, exercises, drops, items, unit, look, pet, scene } = input;
-  const best = bestRecord(summary.prs);
+  const best = bestRecord(input);
   const item = rarestItem(drops, items);
   const companion = item?.kind === 'pet' ? item : pet;
   const levelUps = (levelUpTakeover(summary.levelUps)?.entries ?? []).map(({ skill, to, tier }) => ({
