@@ -202,3 +202,85 @@ test('the reveal ends with Done as the main action and See skills beside it', as
   await done.click();
   await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
 });
+
+test('each level passed fills the bar once, the numbers tick up, and a skip leaves only the final level', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await register(page, uniqueUsername('rv_roll'));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await logExercise(page, 'bench', 'Barbell Bench Press', [{ weightKg: 100, reps: 5 }]);
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+
+  const chest = page.getByRole('list', { name: 'XP gained' }).getByRole('listitem').first();
+  const rolls = chest.locator('.gain-roll');
+  await expect(rolls.first()).toBeAttached();
+  const shownLevels = await chest.locator('.level-tick-step').allTextContents();
+  expect(shownLevels[0]).toBe('lvl 1');
+  expect(shownLevels.length).toBeLessThanOrEqual(4);
+  await expect(rolls).toHaveCount(shownLevels.length);
+
+  await skipButton(page).click();
+  await expect(rolls.first()).toBeHidden();
+  await expect(chest.locator('.level-tick-step').first()).toBeHidden();
+  await expect(chest.locator('.level-tick-final')).toHaveText(/^lvl \d+ ▲$/);
+  await expectChoreographySkipped(page);
+});
+
+test('the view follows the reveal down to the chest, but never again once the lifter takes over', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await register(page, uniqueUsername('rv_follow'));
+  await logBench(page);
+  await openTab(page, 'Train');
+  await logBench(page, 80);
+  await expect(page.getByRole('button', { name: 'Open loot' })).toBeInViewport({ ratio: 1, timeout: 15_000 });
+
+  await openTab(page, 'Train');
+  await logBench(page, 100);
+  await expect(skipButton(page)).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new WheelEvent('wheel')));
+  await expect(skipButton(page)).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForTimeout(3_000);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('Skip has its own opaque strip, so it never sits on top of the reveal', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.clock.install();
+  await register(page, uniqueUsername('rv_strip'));
+  await logBench(page);
+  await expect(skipButton(page)).toBeVisible();
+  const strip = page.locator('.reveal-skip-dock');
+  const stripBox = (await strip.boundingBox())!;
+  const skipBox = (await skipButton(page).boundingBox())!;
+  expect(await strip.evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/^rgb\(/);
+  expect(stripBox.width).toBe(360);
+  expect(stripBox.y).toBeLessThan(skipBox.y);
+  expect(stripBox.y + stripBox.height).toBeGreaterThan(skipBox.y + skipBox.height);
+});
+
+test('six level ups at once keep every skill name whole on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await register(page, uniqueUsername('rv_six'));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await logExercise(page, 'bench', 'Barbell Bench Press', [{ weightKg: 100, reps: 5 }]);
+  await logExercise(page, 'deadlift', 'Deadlift', [
+    { weightKg: 180, reps: 5 },
+    { weightKg: 180, reps: 5 },
+  ]);
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  const names = page.locator('.takeover-entry-name');
+  await expect(names.nth(5)).toBeAttached();
+  const cutOrWrapped = await names.evaluateAll((elements) =>
+    elements
+      .filter((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        return element.scrollWidth > element.clientWidth || text.getClientRects().length !== 1;
+      })
+      .map((element) => element.textContent),
+  );
+  expect(cutOrWrapped).toEqual([]);
+  const cardHeight = await page.locator('.takeover-card').evaluate((card: HTMLElement) => card.offsetHeight);
+  expect(cardHeight).toBeLessThan(640);
+});
