@@ -60,6 +60,7 @@ import { saveBodyweight } from './save-bodyweight.ts';
 const SETTINGS_PATH = '/profile/settings';
 
 interface ReviewListProps {
+  userId: string;
   rows: ReviewRow[];
   sessions: readonly ReviewSession[];
   choices: ReviewChoices;
@@ -77,6 +78,7 @@ interface OpenPicker {
 }
 
 function ReviewList({
+  userId,
   rows,
   sessions,
   choices,
@@ -149,6 +151,7 @@ function ReviewList({
                   )}
                   {isStrengthRow(row) && (
                     <GarminSetGroups
+                      userId={userId}
                       activityTitle={title}
                       groups={row.candidate.setGroups}
                       decisions={groupDecisionsOfRow(row, choices)}
@@ -263,6 +266,7 @@ function ImportReview({ userId, pending }: { userId: string; pending: PendingImp
       )}
       {review && choices && (
         <ReviewList
+          userId={userId}
           rows={review.rows}
           sessions={review.sessions}
           choices={choices}

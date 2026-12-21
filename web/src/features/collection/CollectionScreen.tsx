@@ -119,6 +119,7 @@ export function CollectionScreen({ userId }: CollectionScreenProps) {
         <span className="muted tiny">Counts exercises you've done or pinned.</span>
       </div>
       <ExercisePicker
+        userId={userId}
         exercises={exercises.filter(
           (exercise) =>
             exercise.modality === 'lift' && !exercise.archived && !data.pinnedExerciseIds.includes(exercise.id),

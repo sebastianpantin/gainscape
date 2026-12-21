@@ -379,6 +379,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
                   This exercise isn't available. Pick another one or remove its sets.
                 </p>
                 <ExercisePicker
+                  userId={userId}
                   exercises={pickable.filter((candidate) => sameKindOfExercise(candidate, exercise))}
                   placeholder="Replace with…"
                   onPick={(replacement) => {
@@ -477,6 +478,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
         ))}
         {roomForSets ? (
           <ExercisePicker
+            userId={userId}
             exercises={addableExercises(edit, pickable)}
             onPick={(exercise) => setEdit(addEditExercise(edit, exercise))}
           />

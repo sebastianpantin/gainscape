@@ -13,6 +13,7 @@ import { type RestTimerControls } from './use-rest-timer.ts';
 import { type SetPreview } from './xp-preview.ts';
 
 interface LiftSwap {
+  userId: string;
   openKey: string | null;
   lifts: LiftExercise[];
   swapTo: (exerciseIndex: number, replacement: Exercise) => void;
