@@ -121,6 +121,29 @@ const BODY_UPPER_RAISED: Layer = {
   ],
 };
 
+const BODY_UPPER_BENT: Layer = {
+  top: 0,
+  rows: [
+    '........................',
+    '.........KKKKKK.........',
+    '........KHHHHHHK........',
+    '........KHHHHHHK........',
+    '........KHSSSSHK........',
+    '........KSSSSSSK........',
+    '........KSKSSKSK........',
+    '...KKK..KSSSSSSK..KKK...',
+    '..KSSSK..KsSSsK..KSSSK..',
+    '..KSSSKKKKSSSSKKKKSSSK..',
+    '..KSSSKSTTSSSSTTSKSSSK..',
+    '..KSSSKSTTTSSTTTSKSSSK..',
+    '..KSSSSSKTTTTTTKSSSSSK..',
+    '..KsSSSsKTTTTTTKsSSSsK..',
+    '...KKKKKTTTTTTTTKKKKK...',
+    '......KTTTTTTTTTTK......',
+    ...BODY_UPPER_RAISED.rows.slice(16),
+  ],
+};
+
 const EYES_ROW = 6;
 const CLOSED_EYES = '........KSsSSsSK........';
 
@@ -162,6 +185,7 @@ interface GearPart {
 }
 
 const RAISED_FIST_TOP = 1;
+const BENT_FIST_DROP = 6;
 
 function flipped(layer: Layer, top: number): Layer {
   return { top, rows: [...layer.rows].reverse() };
@@ -263,9 +287,11 @@ interface PoseFrame {
   front: readonly Layer[];
 }
 
+type Arms = 'down' | 'bent' | 'raised';
+
 interface Pose {
   upper: Layer;
-  armsRaised: boolean;
+  arms: Arms;
   behind: readonly Layer[];
   carried: readonly Layer[];
   frames: readonly [PoseFrame, PoseFrame];
@@ -278,28 +304,28 @@ function upright(dip: number): PoseFrame {
 const POSES: Record<CharacterPose, Pose> = {
   idle: {
     upper: BODY_UPPER,
-    armsRaised: false,
+    arms: 'down',
     behind: [],
     carried: [],
     frames: [upright(0), upright(IDLE_BOB_ROWS)],
   },
   lifting: {
     upper: BODY_UPPER,
-    armsRaised: false,
+    arms: 'down',
     behind: [],
     carried: [WEIGHTS],
     frames: [upright(0), upright(LIFT_DIP_ROWS)],
   },
   flexing: {
     upper: BODY_UPPER_RAISED,
-    armsRaised: true,
+    arms: 'raised',
     behind: [],
     carried: [],
     frames: [upright(0), { dip: 0, hop: FLEX_HOP_ROWS, front: [] }],
   },
   resting: {
     upper: BODY_UPPER_ASLEEP,
-    armsRaised: false,
+    arms: 'down',
     behind: [BENCH_SEAT],
     carried: [],
     frames: [
@@ -367,6 +393,11 @@ function lowered(pixels: readonly Pixel[], rows: number): Pixel[] {
   return pixels.map((pixel) => ({ ...pixel, y: pixel.y + rows }));
 }
 
+function partWorn(part: GearPart, arms: Arms): Layer {
+  if (arms === 'down' || part.raised === undefined) return part.worn;
+  return arms === 'raised' ? part.raised : { ...part.raised, top: part.raised.top + BENT_FIST_DROP };
+}
+
 const DEFAULT_BUILD: CharacterBuild = { arms: 'fit', frame: 'fit' };
 
 function characterFrame(look: CharacterLook, pose: Pose, frame: PoseFrame): Sprite {
@@ -381,7 +412,7 @@ function characterFrame(look: CharacterLook, pose: Pose, frame: PoseFrame): Spri
   const gearThat = (moves: boolean) =>
     worn
       .filter(({ part }) => part.moves === moves)
-      .flatMap(({ part, color }) => gearPixels(built((pose.armsRaised && part.raised) || part.worn, build), color));
+      .flatMap(({ part, color }) => gearPixels(built(partWorn(part, pose.arms), build), color));
   const upper = [...body([pose.upper]), ...gearThat(true), ...body(pose.carried)];
   const figure = [...art(pose.behind), ...body([BODY_LOWER]), ...gearThat(false), ...lowered(upper, frame.dip)];
   return {
@@ -394,6 +425,15 @@ function characterFrame(look: CharacterLook, pose: Pose, frame: PoseFrame): Spri
 export function characterFrames(look: CharacterLook, pose: CharacterPose = 'idle'): readonly [Sprite, Sprite] {
   const [first, second] = POSES[pose].frames;
   return [characterFrame(look, POSES[pose], first), characterFrame(look, POSES[pose], second)];
+}
+
+const PRESS_POSES: Record<'bent' | 'raised', Pose> = {
+  bent: { upper: BODY_UPPER_BENT, arms: 'bent', behind: [], carried: [], frames: [upright(0), upright(LIFT_DIP_ROWS)] },
+  raised: POSES.flexing,
+};
+
+export function pressingCharacter(look: CharacterLook, arms: 'bent' | 'raised', dip = 0): Sprite {
+  return characterFrame(look, PRESS_POSES[arms], upright(dip));
 }
 
 export function gearLandingRow(slot: GearSlot): number {

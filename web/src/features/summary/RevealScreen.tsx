@@ -4,6 +4,7 @@ import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 
 import { Link, useLocation } from 'react-router-dom';
 import { CountUp } from '../../components/CountUp.tsx';
 import { LevelUpIcon, SkillIcon, TrophyIcon } from '../../components/PixelArt.tsx';
+import type { CatalogItem } from '../../lib/collection/item-rules.ts';
 import type { Skill } from '../../lib/exercises/catalog-rules.ts';
 import {
   celebrate,
@@ -27,10 +28,12 @@ import {
 } from '../../lib/query/queries.ts';
 import { finishOutcomeOf, type FinishSummary, recallFinishOutcome } from '../../offline/finish-outcome.ts';
 import {
+  barRolls,
   bonusText,
   challengeFailReason,
   challengeHeadline,
   challengeNotAppliedText,
+  followStops,
   type LevelUpTakeover as LevelUpTakeoverContent,
   levelUpCueDelayMs,
   levelUpTakeover,
@@ -44,16 +47,18 @@ import {
   skipsRevealOnKey,
   takeoverKicker,
   unappliedChangesText,
-  gainBarLabel,
-  xpToNextLevelText,
 } from './reveal-rules.ts';
 import { describeRecord } from '../../lib/workout/record-text-rules.ts';
 import { type LoadedItems, LootPanel } from './LootPanel.tsx';
+import { LevelTick, SkillGainBar, SkillGainRow } from './SkillGainBar.tsx';
+import { type FollowedSections, useRevealFollow } from './use-reveal-follow.ts';
+import { ShareCardPanel } from './ShareCardPanel.tsx';
 
 const TOTAL_COUNT_UP_MS = 900;
 const INTERACTIVE_ELEMENTS = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"]';
 
 const NO_SKILLS: readonly Skill[] = [];
+const NO_ITEMS: readonly CatalogItem[] = [];
 
 function loadedAfterMount<Loaded>(query: UseQueryResult<CacheFirstLoad<Loaded>>): Loaded | null {
   return query.isFetchedAfterMount && query.isSuccess ? query.data.loaded : null;
@@ -109,45 +114,9 @@ function useRevealPlayback(
   return { phase, skip };
 }
 
-function percent(fraction: number): string {
-  return `${(Math.min(1, Math.max(0, fraction)) * 100).toFixed(1)}%`;
-}
-
-interface GainBarProps {
-  skillName: string;
-  xpAfter: number;
-  gain: number;
-  delaySeconds: number;
-}
-
-function GainBar({ skillName, xpAfter, gain, delaySeconds }: GainBarProps) {
-  const after = levelProgress(xpAfter);
-  const before = levelProgress(Math.max(0, xpAfter - gain));
-  const startFraction = before.level === after.level ? before.fractionToNextLevel : 0;
-  const endFraction = after.fractionToNextLevel;
-  return (
-    <>
-      <div className="meter" role="img" aria-label={gainBarLabel(skillName, xpAfter)}>
-        <div className="gain-before" style={{ width: percent(startFraction) }} />
-        <div
-          className="gain-added"
-          style={{
-            left: percent(startFraction),
-            width: percent(endFraction - startFraction),
-            animationDelay: `${delaySeconds}s`,
-          }}
-        />
-      </div>
-      <span className="muted tiny" aria-hidden="true">
-        {xpToNextLevelText(xpAfter)}
-      </span>
-    </>
-  );
-}
-
 const SPARKS_BY_TIER: Record<LevelUpTier, number> = { normal: 12, milestone: 24, max: 24 };
 const TAKEOVER_ICON_SIZE = 96;
-const SUMMARY_TWO_COLUMNS_FROM = 6;
+const SUMMARY_COMPACT_FROM = 6;
 
 interface LevelUpTakeoverProps {
   timing: RevealTakeover;
@@ -177,7 +146,7 @@ function LevelUpTakeover({ timing, takeover, nameOf }: LevelUpTakeoverProps) {
         ) : (
           <>
             <span className="takeover-kicker">{takeoverKicker(tier, entries.length)}</span>
-            <ul className={entries.length >= SUMMARY_TWO_COLUMNS_FROM ? 'takeover-list wide' : 'takeover-list'}>
+            <ul className={entries.length >= SUMMARY_COMPACT_FROM ? 'takeover-list compact' : 'takeover-list'}>
               {entries.map((entry) => (
                 <li key={entry.skill} className={`tier-${entry.tier}`}>
                   <SkillIcon skillKey={entry.skill} />
@@ -257,7 +226,8 @@ export function RevealScreen({ userId }: RevealScreenProps) {
   const summary = outcome?.summary ?? null;
   const { unitPref } = usePreferences();
   const exercises = useQuery(exerciseListQuery(userId)).data ?? [];
-  const standing = loadedAfterMount(useQuery({ ...standingQuery(userId), refetchOnMount: 'always' }));
+  const standingLoad = useQuery({ ...standingQuery(userId), refetchOnMount: 'always' });
+  const standing = loadedAfterMount(standingLoad);
   const skills = useQuery(skillsQuery).data ?? standing?.skills.map(({ skill }) => skill) ?? NO_SKILLS;
   const xpBySkillId = standing && new Map(standing.skills.map(({ skill, progress }) => [skill.id, progress.xp]));
   const itemCatalog = useQuery(itemCatalogQuery(userId));
@@ -271,6 +241,8 @@ export function RevealScreen({ userId }: RevealScreenProps) {
   const questLog = loadedAfterMount(
     useQuery({ ...questsQuery(userId), enabled: hasQuestNews, refetchOnMount: 'always' }),
   );
+  const [lootShown, setLootShown] = useState(summary?.lootOpened === true);
+  const showLoot = useCallback(() => setLootShown(true), []);
   const sessionId = summary?.sessionId;
   const timeline = revealTimeline(revealShape(summary));
   const takeoverContent = levelUpTakeover(summary?.levelUps ?? []);
@@ -279,6 +251,10 @@ export function RevealScreen({ userId }: RevealScreenProps) {
   const xpHeadingId = useId();
   const recordsHeadingId = useId();
   const { phase, skip } = useRevealPlayback(userId, timeline, cueTier, title, playsReveal(summary));
+  const [revealStartedAtMs] = useState(() => performance.now());
+  const followed = useRef<FollowedSections>({});
+  const hasLoot = (summary?.drops?.length ?? 0) > 0;
+  useRevealFollow(followStops(timeline, hasLoot), followed, playsReveal(summary) && phase !== 'skipped');
 
   useEffect(() => {
     if (sessionId) markInstallCardDue(userId);
@@ -345,6 +321,8 @@ export function RevealScreen({ userId }: RevealScreenProps) {
     unitPref,
   );
 
+  const drops = freshDrops ?? summary.drops ?? [];
+
   return (
     <main className={phase === 'playing' ? 'screen stack' : 'screen stack reveal-still'}>
       <header className="reveal-header">
@@ -355,9 +333,12 @@ export function RevealScreen({ userId }: RevealScreenProps) {
           +<CountUp value={totalXp} durationMs={TOTAL_COUNT_UP_MS} animate={phase === 'playing'} format={formatXp} /> XP
         </span>
         {phase === 'playing' && (
-          <button type="button" className="button reveal-skip" onClick={skip}>
-            Skip
-          </button>
+          <>
+            <div className="reveal-skip-dock" aria-hidden="true" />
+            <button type="button" className="button reveal-skip" onClick={skip}>
+              Skip
+            </button>
+          </>
         )}
       </header>
       {phase === 'playing' && timeline.takeover && takeoverContent && (
@@ -378,14 +359,15 @@ export function RevealScreen({ userId }: RevealScreenProps) {
           {skillsWithXp.map((skill, index) => {
             const gain = summary.xpBySkill[skill.key];
             const levelUp = leveledUp.get(skill.key);
+            const rolls = barRolls(timeline.barDelaysS[index] ?? 0, levelUp ?? null);
             const xpAfter = xpBySkillId?.get(skill.id);
             const challengeBonus = bonusText('Challenge', summary.challengeBonusBySkill, skill.key);
             const gearBonus = bonusText('Gear', summary.gearBonusBySkill, skill.key);
             return (
-              <li
+              <SkillGainRow
                 key={skill.key}
-                className="skill-gain rise"
-                style={{ animationDelay: `${timeline.skillDelaysS[index] ?? 0}s` }}
+                delayS={timeline.skillDelaysS[index] ?? 0}
+                revealStartedAtMs={revealStartedAtMs}
               >
                 <SkillIcon skillKey={skill.key} />
                 <div className="skill-gain-body">
@@ -394,7 +376,7 @@ export function RevealScreen({ userId }: RevealScreenProps) {
                       {skill.name}: <strong>+{formatXp(gain)} XP</strong>
                     </span>
                     {levelUp ? (
-                      <span className="accent-text tiny">lvl {levelUp.to} ▲</span>
+                      <LevelTick levelUp={levelUp} rolls={rolls} revealStartedAtMs={revealStartedAtMs} />
                     ) : (
                       xpAfter !== undefined && <span className="muted tiny">lvl {levelProgress(xpAfter).level}</span>
                     )}
@@ -402,21 +384,28 @@ export function RevealScreen({ userId }: RevealScreenProps) {
                   {challengeBonus && <span className="muted tiny">{challengeBonus}</span>}
                   {gearBonus && <span className="muted tiny">{gearBonus}</span>}
                   {xpAfter !== undefined && (
-                    <GainBar
+                    <SkillGainBar
                       skillName={skill.name}
                       xpAfter={xpAfter}
                       gain={gain}
-                      delaySeconds={timeline.barDelaysS[index] ?? 0}
+                      rolls={rolls}
+                      revealStartedAtMs={revealStartedAtMs}
                     />
                   )}
                 </div>
-              </li>
+              </SkillGainRow>
             );
           })}
         </ul>
       </section>
       {summary.levelUps.length > 0 && (
-        <section className="panel stack level-ups pop" style={{ animationDelay: `${timeline.levelUpDelayS ?? 0}s` }}>
+        <section
+          ref={(section) => {
+            followed.current.levelUps = section;
+          }}
+          className="panel stack level-ups pop reveal-stop"
+          style={{ animationDelay: `${timeline.levelUpDelayS ?? 0}s` }}
+        >
           <h2 className="row">
             <LevelUpIcon />
             Level up!
@@ -434,7 +423,13 @@ export function RevealScreen({ userId }: RevealScreenProps) {
         </section>
       )}
       {summary.prs.length > 0 && (
-        <section className="panel stack rise" style={{ animationDelay: `${timeline.recordsDelayS ?? 0}s` }}>
+        <section
+          ref={(section) => {
+            followed.current.records = section;
+          }}
+          className="panel stack rise reveal-stop"
+          style={{ animationDelay: `${timeline.recordsDelayS ?? 0}s` }}
+        >
           <h2 id={recordsHeadingId}>New records</h2>
           <ul className="record-list" aria-labelledby={recordsHeadingId}>
             {summary.prs.map((record, index) => {
@@ -460,12 +455,31 @@ export function RevealScreen({ userId }: RevealScreenProps) {
         </section>
       )}
       {questReveal && <QuestPanel reveal={questReveal} delayS={timeline.lootDelayS} />}
-      <LootPanel
+      <div
+        ref={(section) => {
+          followed.current.loot = section;
+        }}
+        className="reveal-stop"
+      >
+        <LootPanel
+          userId={userId}
+          sessionIds={outcome?.sessionIds ?? []}
+          drops={drops}
+          items={items}
+          delayS={timeline.lootDelayS}
+          onShown={showLoot}
+        />
+      </div>
+      <ShareCardPanel
+        settled={phase !== 'playing' && items !== 'loading' && standingLoad.isFetchedAfterMount}
+        lootWaiting={drops.length > 0 && !lootShown}
         userId={userId}
-        sessionIds={outcome?.sessionIds ?? []}
-        drops={freshDrops ?? summary.drops ?? []}
-        items={items}
-        delayS={timeline.lootDelayS}
+        summary={summary}
+        drops={drops}
+        items={Array.isArray(items) ? items : NO_ITEMS}
+        skills={skills}
+        exercises={exercises}
+        standing={standing}
       />
       {summary.days && summary.days.length > 1 && (
         <ul className="menu-list" aria-label="Workouts saved">

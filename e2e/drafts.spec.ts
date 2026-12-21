@@ -2,6 +2,7 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './support/fixtures.ts';
 import {
   breakIndexedDbOpen,
+  definitionOf,
   logExercise,
   readFallbackDraft,
   readSession,
@@ -250,6 +251,53 @@ test.describe('the moment after Finish', () => {
     expect(await lateSend).toBe(false);
     expect(sentAt).toEqual([]);
     expect(await sessionCount(username)).toBe(0);
+  });
+
+  test('the wait counts up what was lifted, and two taps on Save now send the workout once', async ({ page }) => {
+    const username = uniqueUsername('dr_dr');
+    await register(page, username);
+    const { sentAt } = await finishWithRequestLog(page);
+    await expect(page.getByRole('img', { name: /^Character .*, lifting$/ })).toBeVisible();
+    await expect(definitionOf(page, 'Sets').locator('.saving-tally-final')).toHaveText('1');
+    await expect(definitionOf(page, 'Volume').locator('.saving-tally-final')).toHaveText('300 kg');
+    await expect(definitionOf(page, 'XP').locator('.saving-tally-final')).toHaveText(/^~[\d,]+$/);
+    await expect(page.getByRole('status').filter({ hasText: 'Saving your workout in a few seconds.' })).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Save now' }).evaluate((saveNow: HTMLElement) => {
+      saveNow.click();
+      saveNow.click();
+    });
+    await expect(page.getByRole('heading', { name: 'Workout complete!' })).toBeVisible();
+    expect(sentAt).toHaveLength(1);
+    await expect.poll(() => sessionCount(username)).toBe(1);
+  });
+
+  test('a tap beside the two choices neither saves nor reopens the workout', async ({ page }) => {
+    await register(page, uniqueUsername('dr_tb'));
+    const { sentAt } = await finishWithRequestLog(page);
+    await page.getByRole('img', { name: /^Character .*, lifting$/ }).click();
+    await page.getByRole('heading', { name: 'Saving workout…' }).click();
+    await expect(page.getByRole('button', { name: 'Keep training' })).toBeVisible();
+    expect(sentAt).toEqual([]);
+    await page.getByRole('button', { name: 'Keep training' }).click();
+    await expect(page.getByRole('button', { name: 'Finish workout' })).toBeVisible();
+  });
+
+  test('the wait stays plain offline and still offers both choices', async ({ context, page }) => {
+    await register(page, uniqueUsername('dr_of'));
+    await page.getByRole('button', { name: 'Start workout' }).click();
+    await logExercise(page, 'bench', 'Barbell Bench Press', [{ weightKg: 60, reps: 5 }]);
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await expect(page.getByRole('button', { name: 'Save now' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Keep training' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('img')).toHaveCount(0);
+    await expect(page.getByText("You're offline. This workout is saved on this device", { exact: false })).toBeVisible({
+      timeout: FINISH_WINDOW_MS * 2,
+    });
+    await expect(page.getByRole('main').getByRole('img')).toHaveCount(0);
+    await context.setOffline(false);
+    await expect(page.getByRole('heading', { name: 'Workout complete!' })).toBeVisible({ timeout: 30_000 });
   });
 
   test('Save now sends the workout at once', async ({ page }) => {

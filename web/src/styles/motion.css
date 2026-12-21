@@ -10,7 +10,8 @@
   .xp-flight,
   .xp-tracker-flash,
   .record-drop,
-  .gear-drop {
+  .gear-drop,
+  .saving-bar {
     display: none;
   }
 

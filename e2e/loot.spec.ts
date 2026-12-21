@@ -7,6 +7,7 @@ import {
   openHistory,
   openLoot,
   openTab,
+  pauseClockNow,
   register,
   setRow,
 } from './support/app.ts';
@@ -111,6 +112,7 @@ test('the chest brings the loot out one at a time, settles by itself, and a tap 
   page,
 }) => {
   const username = `lootseq_${Date.now().toString(36)}`;
+  await page.clock.install();
   await register(page, username);
   await logBench(page);
   await openTab(page, 'Train');
@@ -124,7 +126,10 @@ test('the chest brings the loot out one at a time, settles by itself, and a tap 
   await expect(list).toHaveClass(/\bsettled\b/, { timeout: 10_000 });
 
   await page.reload();
+  await expect(loot.getByRole('button', { name: 'Open loot' })).toBeVisible();
+  await pauseClockNow(page);
   await openLoot(page);
+  await page.clock.runFor(50);
   await expect(list).not.toHaveClass(/\bsettled\b/);
   await page.evaluate(() => document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   await expect(list).toHaveClass(/\bsettled\b/);

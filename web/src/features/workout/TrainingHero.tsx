@@ -1,5 +1,5 @@
 import { levelProgress } from '@domain/index.ts';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { type CharacterPose } from '../../components/character-sprites.ts';
@@ -9,18 +9,10 @@ import { characterLabel, characterLinkLabel, characterLook } from '../../lib/col
 import { type EquippedGear } from '../../lib/collection/gear-rules.ts';
 import { type BadgeColor } from '../../lib/profile/profile-rules.ts';
 import { type UnitPref } from '../../lib/profile/profile.ts';
-import { type Scene, sceneFor, type SceneInput, sceneLabel } from '../../lib/progress/scene-rules.ts';
+import { sceneLabel } from '../../lib/progress/scene-rules.ts';
 import { type StandingState } from '../../lib/progress/standing.ts';
-import { activeStreakWeeks } from '../../lib/progress/weekly-goal-rules.ts';
 import { type SkillLevels, skillLevelsByKey } from '../../lib/progress/standing-rules.ts';
-import {
-  loadoutQuery,
-  profileQuery,
-  questPointsQuery,
-  questsQuery,
-  recordTimelineQuery,
-  weeklyGoalQuery,
-} from '../../lib/query/queries.ts';
+import { loadoutQuery, profileQuery, questsQuery } from '../../lib/query/queries.ts';
 import { activeQuestLine } from '../../lib/quests/quest-rules.ts';
 import { deviceLocalDate } from '../../lib/ui/date-bucket-rules.ts';
 import { skillXpMetric } from '../../lib/ui/last-seen-number-store.ts';
@@ -31,6 +23,7 @@ import { PetCompanion } from './PetCompanion.tsx';
 import { petMoodFrom } from './pet-mood-rules.ts';
 import { useCompanionPet } from './use-companion-pet.ts';
 import { useLastTrainedDate } from './use-last-trained-date.ts';
+import { useGymScene, useRecordDates } from './use-gym-scene.ts';
 import { useSceneGrowth } from './use-scene-growth.ts';
 import {
   type NearestLevelUp,
@@ -121,24 +114,6 @@ interface TrainingHeroProps {
   now: Date;
 }
 
-function useRecordDates(userId: string): readonly string[] | undefined {
-  const records = useInfiniteQuery(recordTimelineQuery(userId));
-  return records.data?.pages[0]?.loaded.map((record) => record.local_date) ?? (records.isError ? [] : undefined);
-}
-
-type SceneFacts = Pick<SceneInput, 'totalLevel' | 'skillLevels' | 'recordDates' | 'today' | 'hour'>;
-
-function useScene(userId: string, facts: SceneFacts | null): Scene | null {
-  const questPoints = useQuery(questPointsQuery(userId)).data;
-  const weeklyGoal = useQuery(weeklyGoalQuery).data;
-  if (facts === null) return null;
-  return sceneFor({
-    ...facts,
-    questPoints: questPoints ?? 0,
-    streakWeeks: activeStreakWeeks(weeklyGoal),
-  });
-}
-
 export function TrainingHero({ userId, standing, unit, today, trainedDates, now }: TrainingHeroProps) {
   const headingId = useId();
   const pet = useCompanionPet(userId);
@@ -149,7 +124,7 @@ export function TrainingHero({ userId, standing, unit, today, trainedDates, now 
   const badgeColor = useQuery(profileQuery(userId)).data?.loaded.badgeColor ?? null;
   const levels = standing.status === 'ready' ? standing.standing : null;
   const skillLevels = levels && skillLevelsByKey(levels.skills);
-  const scene = useScene(
+  const scene = useGymScene(
     userId,
     levels &&
       skillLevels && {
