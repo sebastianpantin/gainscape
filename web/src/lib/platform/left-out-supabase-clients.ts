@@ -1,5 +1,7 @@
 function leftOut(client: string): never {
-  throw new Error(`Supabase ${client} is left out of the web bundle. Remove its alias in web/vite.config.ts to use it.`);
+  throw new Error(
+    `Supabase ${client} is left out of the web bundle. Remove its alias in web/vite.config.ts to use it.`,
+  );
 }
 
 export class RealtimeClient {
