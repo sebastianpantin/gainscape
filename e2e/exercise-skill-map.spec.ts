@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.ts';
 import { openSkill, register, uniqueUsername } from './support/app.ts';
-import { builtInExerciseId } from './support/db.ts';
+import { builtInExerciseCountFor, builtInExerciseId } from './support/db.ts';
 
 test('the picker and the exercise screen show the skills an exercise trains', async ({ page }) => {
   await register(page, uniqueUsername('skmap'));
@@ -23,7 +23,7 @@ test('the skill page lists the exercises that train the skill, highest share fir
   await openSkill(page, 'Chest');
   const chest = page.getByRole('list', { name: 'Exercises that train Chest' });
   const items = chest.getByRole('listitem');
-  await expect(items).toHaveCount(41);
+  await expect(items).toHaveCount(await builtInExerciseCountFor('chest'));
   await expect(items.nth(0)).toHaveText('Cable Fly 90%');
   await expect(items.nth(1)).toHaveText('Decline Dumbbell Fly 90%');
   await expect(items.nth(2)).toHaveText('Dumbbell Fly 90%');

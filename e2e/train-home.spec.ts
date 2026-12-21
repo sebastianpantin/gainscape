@@ -104,11 +104,13 @@ test('your gym sits above the week strip with your character and pet; the next l
   await expectNoAxeViolations(page, 'train home, progress');
 
   await questCard.getByRole('link', { name: 'X Marks the Squat', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quests', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/skills\/quests$/);
   await openTab(page, 'Train');
   const questScroll = gym.getByRole('link', { name: 'Quest: X Marks the Squat. Open Quests', exact: true });
   await expectAboveTabBar(page, questScroll);
   await questScroll.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quests', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/skills\/quests$/);
   await openTab(page, 'Train');
   await character.click();
