@@ -79,3 +79,22 @@ test('sending a request with no username says to enter one and sends nothing', a
   await expect(field).not.toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText('Enter a username.', { exact: true })).toHaveCount(0);
 });
+
+test('both answers to a request from the longest possible username fit a 360 px phone', async ({ newPerson }) => {
+  const longestName = uniqueUsername('longest_username_there_is');
+  const bobName = uniqueUsername('fit_b');
+  const alice = await newPerson();
+  const bob = await newPerson();
+  await bob.setViewportSize({ width: 360, height: 640 });
+  await register(alice, longestName);
+  await register(bob, bobName);
+  await sendRequest(alice, bobName);
+
+  await openTab(bob, 'Friends');
+
+  for (const answer of ['Accept', 'Decline'])
+    await expect(bob.getByRole('button', { name: `${answer} ${longestName}`, exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+  expect(await bob.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
