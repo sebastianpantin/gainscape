@@ -121,7 +121,7 @@ Files are grouped by area. A `-rules.ts` file sits in the same folder as its I/O
 
 ### Browser behaviour
 
-- `useRouteFocusAndTitle` moves focus only on a pathname change: it waits up to 3 s for a `main` without `aria-busy`, polls until the `h1` really has focus, leaves focus alone while a `dialog[open]` shows or focus is inside `main`, and saves scroll per location key so Back returns there. The tab bar and the active workout bar link with `RESUME_SCREEN` state, so they return to where that screen was left (you keep your place in a workout); every other link starts at the top. The restore retries until the screen is tall enough, and stops at the first touch, wheel or key.
+- `useRouteFocusAndTitle` moves focus only on a pathname change: it waits up to 3 s for a `main` without `aria-busy`, polls until the `h1` really has focus, leaves focus alone while a `dialog[open]` shows or focus is inside `main`, and saves scroll per location key so Back returns there. The tab bar and workout bar pass `RESUME_SCREEN`, which returns to where that screen was left.
 - `playTones` plays only if a suspended `AudioContext` resumes within 500 ms, so a frozen page never beeps late. Every device call is guarded with try/catch.
 - `restAlertIsFresh` gives a 5 s grace, so a page that thaws late stays quiet. `claimRestAlert` lets only one tab alert per rest.
 - `platesPerSide` loads the heaviest plates first, like a gym, then falls back to the fewest plates; not greedy.
