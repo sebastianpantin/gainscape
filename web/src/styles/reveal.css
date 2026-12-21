@@ -295,6 +295,7 @@
 
 .level-tick {
   display: inline-grid;
+  white-space: nowrap;
   justify-items: end;
 }
 
