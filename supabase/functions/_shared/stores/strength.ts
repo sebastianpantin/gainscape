@@ -11,6 +11,7 @@ import {
   type StrengthHistoryRow,
   strengthStateAt,
 } from '../domain/index.ts';
+import { setsOfSession } from './sessions.ts';
 
 function strengthHistoryRow(row: DbRow): StrengthHistoryRow {
   return {
@@ -33,10 +34,9 @@ export function strengthHistoryRead(
     with prior as (
       select st.exercise_id, s.id as session_id, s.started_at, st.is_warmup,
              coalesce(st.e1rm_candidate_kg, st.reps_capacity_candidate) as candidate
-      from public.sets st
-      join public.sessions s on s.id = st.session_id
+      from public.sessions s
+      cross join lateral ${setsOfSession(tx)} as st
       where s.user_id = ${userId}
-        and st.user_id = ${userId}
         and not s.history_only
         and st.reps is not null
         and st.exercise_id = any(${exerciseIds as string[]}::uuid[])
@@ -82,11 +82,10 @@ function latestSessionPerExerciseRead(
 ): Read<LatestSessionForExercise[]> {
   const query = tx`
     select distinct on (st.exercise_id) st.exercise_id, e.load_type, s.id as session_id, s.started_at
-    from public.sets st
-    join public.sessions s on s.id = st.session_id
+    from public.sessions s
+    cross join lateral ${setsOfSession(tx)} as st
     join public.exercises e on e.id = st.exercise_id
     where s.user_id = ${userId}
-      and st.user_id = ${userId}
       and not s.history_only
       and st.exercise_id = any(${exerciseIds as string[]}::uuid[])
     order by st.exercise_id, s.started_at desc, s.id desc`;

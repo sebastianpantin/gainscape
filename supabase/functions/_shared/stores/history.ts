@@ -15,7 +15,7 @@ import {
   type StoredSetColumnRow,
   storedSetColumnsOf,
 } from '../domain/index.ts';
-import { staleDerivedSession } from './sessions.ts';
+import { setsOfSession, staleDerivedSession } from './sessions.ts';
 
 const JOINED_SET_COLUMNS = STORED_SET_COLUMNS.map((column) => `st.${column}`);
 
@@ -100,10 +100,9 @@ export function recordHistoryRead(
                order by s.started_at, s.id, st.position
                rows between unbounded preceding and 1 preceding
              ) as heaviest_before_kg
-      from public.sets st
-      join public.sessions s on s.id = st.session_id
+      from public.sessions s
+      cross join lateral ${setsOfSession(tx)} as st
       where s.user_id = ${userId}
-        and st.user_id = ${userId}
         and not s.history_only
         and not st.is_warmup
         and st.exercise_id = any(${exerciseIds as string[]}::uuid[])

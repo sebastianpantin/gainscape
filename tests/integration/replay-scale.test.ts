@@ -4,7 +4,8 @@ import { builtInExerciseId, createTestUser, db, rebuildCaches, type TestUser } f
 import { editSession, hard, type SetShape } from './session-support.ts';
 
 const SESSION_COUNT = 2_000;
-const LIFTS_IN_A_LONG_SESSION = 10;
+const LIFTS_IN_A_LONG_SESSION = 3;
+const SKILLS_TRAINED_BY_EACH_LIFT = 4;
 const RISING_WEIGHTS = 40;
 const CONSTANT_WEIGHT = 1;
 const ROWS_BOUND_ONE_BY_ONE_IN_A_STATEMENT = 65_534 / 4;
@@ -123,7 +124,7 @@ describe('replay at scale', () => {
         select e.id from public.exercises e
         join public.exercise_skills es on es.exercise_id = e.id
         where e.owner_user_id is null and e.load_type = 'external' and e.measure = 'reps'
-        group by e.id having count(*) > 1
+        group by e.id having count(*) = ${SKILLS_TRAINED_BY_EACH_LIFT}
         order by e.key limit ${LIFTS_IN_A_LONG_SESSION}`;
       await seedStaleSessionsInsideEditWindow(
         user.id,

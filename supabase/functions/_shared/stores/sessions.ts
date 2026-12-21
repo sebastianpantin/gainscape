@@ -320,6 +320,10 @@ export async function tombstoneSession(tx: Transaction, userId: string, key: Ses
   await tx`delete from public.sessions where id = ${key.id} and user_id = ${userId}`;
 }
 
+export function setsOfSession(tx: Transaction): SqlFragment {
+  return tx`(select * from public.sets where session_id = s.id offset 0)`;
+}
+
 export function staleDerivedSession(tx: Transaction, version: number) {
   return tx`not history_only and derived_balance_version <> ${version}`;
 }
