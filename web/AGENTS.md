@@ -11,7 +11,7 @@ The React 19 PWA and its Vite root. Source lives in `src/`, static assets in `pu
 
 - `vite.config.ts`: root, the `/sb` proxy to the local Supabase API (for both `server` and `preview`; the PWA e2e suite runs on preview), the service worker plugin, the `__CHANGELOG__` and `__APP_BUILD__` defines, and vendor chunk groups.
 - `changelog.yaml`: release history shown in the app, newest first; each entry's `prs` lists covered PR numbers and is kept out of the bundle. The app version is the newest entry (`APP_VERSION`); there is no other version constant.
-- `index.html`, `.env.development`. UI rules: `../docs/design-system.md`; `/design` is DEV-only (`e2e/pages/dev-only.spec.ts`).
+- `index.html`: `#root` ships the loading skeleton `App` renders first, so the page paints before the scripts run (`tests/web/first-paint.test.ts` keeps the two equal). `.env.development`. UI rules: `../docs/design-system.md`; `/design` is DEV-only (`e2e/pages/dev-only.spec.ts`).
 
 ## Rules and gotchas
 
