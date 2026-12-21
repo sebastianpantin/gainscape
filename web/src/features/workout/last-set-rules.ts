@@ -130,10 +130,11 @@ export function implausibleChangeText(
   loadType: LoadType,
   unit: UnitPref,
 ): string | null {
-  if (set.prescription?.weightKg === set.weightKg && set.prescription.reps === set.reps) return null;
-  if (countsLoad(last, loadType) && set.weightKg > last.weightKg * IMPLAUSIBLE_WEIGHT_RATIO)
+  const changedWeight = set.prescription?.weightKg !== set.weightKg;
+  const changedReps = set.prescription?.reps !== set.reps;
+  if (changedWeight && countsLoad(last, loadType) && set.weightKg > last.weightKg * IMPLAUSIBLE_WEIGHT_RATIO)
     return `Much heavier than last time (${formatWeight(last.weightKg, unit)}). Check the weight?`;
-  if (set.reps >= last.reps * IMPLAUSIBLE_REPS_RATIO && set.reps - last.reps >= IMPLAUSIBLE_EXTRA_REPS)
+  if (changedReps && set.reps >= last.reps * IMPLAUSIBLE_REPS_RATIO && set.reps - last.reps >= IMPLAUSIBLE_EXTRA_REPS)
     return `Many more reps than last time (${last.reps}). Check the reps?`;
   return null;
 }

@@ -188,6 +188,14 @@ describe('implausibleChangeText', () => {
     );
   });
 
+  it('checks only the number the lifter changed', () => {
+    const prescription = { ref: 'x', weightKg: 37.5, reps: 10, minReps: null, amrap: false };
+    expect(implausibleChangeText({ weightKg: 40, reps: 10, prescription }, last, 'external', 'kg')).toBeNull();
+    expect(implausibleChangeText({ weightKg: 375, reps: 10, prescription }, last, 'external', 'kg')).toContain(
+      'Check the weight?',
+    );
+  });
+
   it('ignores the weight of a bodyweight lift and a last set without load', () => {
     expect(implausibleChangeText({ weightKg: 500, reps: 5 }, last, 'bodyweight', 'kg')).toBeNull();
     expect(
