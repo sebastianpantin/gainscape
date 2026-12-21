@@ -1,3 +1,4 @@
+import { xpForLevel } from '@domain/levels.ts';
 import { type Locator } from '@playwright/test';
 import { expect, test } from './support/fixtures.ts';
 import {
@@ -11,7 +12,7 @@ import {
   setRow,
   uniqueUsername,
 } from './support/app.ts';
-import { grantItems } from './support/db.ts';
+import { grantItems, setSkillXp } from './support/db.ts';
 
 const MOST_FIXED_CHROME_PX = 150;
 const LEAST_DONE_MENU_GAP_PX = 8;
@@ -89,6 +90,35 @@ test.describe('on a 360x640 phone', () => {
     await restTimer(page).getByRole('button', { name: 'Dismiss' }).click();
     await expect(bar.getByText(/^Chest ~\d+ ~[\d,]+ XP to \d+$/)).toBeVisible();
   });
+});
+
+test.describe('on a 320x568 phone', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  for (const { size, fontPx } of [
+    { size: 'normal', fontPx: 16 },
+    { size: 'large', fontPx: 24 },
+  ])
+    test(`a long tracker leaves the workout clock clear after an hour with ${size} text`, async ({ page }) => {
+      const username = uniqueUsername('chrome_long');
+      await page.clock.install();
+      await register(page, username);
+      await setSkillXp(username, 'shoulders', xpForLevel(98));
+      await page.reload();
+      await page.addStyleTag({ content: `html { font-size: ${fontPx}px; }` });
+      await page.getByRole('button', { name: 'Start workout' }).click();
+      const card = await addExercise(page, 'overhead', 'Overhead Press');
+      await card.getByRole('button', { name: 'Done set 1', exact: true }).click();
+      await page.clock.fastForward('01:05:00');
+      const bar = page.locator('.finish-bar');
+      const clock = bar.locator('.active-workout-clock');
+      await expect(clock).toHaveText(/^1:05:\d\d$/);
+      const tracker = await boxOf(bar.getByText(/^Shoulders 98 ~[\d,]+ XP to 99$/));
+      const clockBox = await boxOf(clock);
+      expect(tracker.x + tracker.width).toBeLessThanOrEqual(clockBox.x);
+      expect(clockBox.x + clockBox.width).toBeLessThanOrEqual(320);
+      expect(await bar.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    });
 });
 
 test('the undo toast sits clear of the finish bar while a rest runs', async ({ page }) => {

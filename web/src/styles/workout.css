@@ -847,7 +847,7 @@ html:has(.finish-bar) {
   justify-content: flex-end;
   column-gap: 1ch;
   max-height: 1lh;
-  min-width: min-content;
+  min-width: 8.5ch;
   overflow: hidden;
   font-size: var(--font-size-xs);
 }
@@ -875,6 +875,8 @@ html:has(.finish-bar) {
 
 .xp-tracker-text {
   grid-area: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .xp-tracker-text strong {
