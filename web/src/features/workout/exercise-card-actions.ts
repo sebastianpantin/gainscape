@@ -11,6 +11,7 @@ export interface SetPlace {
 export interface ExerciseCardActions {
   edit: (update: DraftUpdate) => unknown;
   editSet: (setId: string, place: SetPlace, update: DraftUpdate) => void;
+  touchSet: (setId: string) => void;
   removeExerciseAt: (exerciseIndex: number) => void;
   removeSetAt: (exerciseIndex: number, setId: string) => void;
   focusTarget: (key: string) => (button: HTMLButtonElement | null) => void;

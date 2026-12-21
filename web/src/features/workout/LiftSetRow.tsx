@@ -49,6 +49,7 @@ export function LiftSetRow({
       actions.editSet(set.id, place, (latest) => updateSet(latest, exerciseIndex, set.id, changes));
     },
     menuRef: (button: HTMLButtonElement | null) => actions.focusTarget(set.id)(button),
+    onTouched: () => actions.touchSet(set.id),
     onRemove: () => actions.removeSetAt(exerciseIndex, set.id),
     onToggleDone: () => {
       startRestAfter({ done: !set.done });

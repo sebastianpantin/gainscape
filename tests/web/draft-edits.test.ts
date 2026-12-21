@@ -121,6 +121,10 @@ describe('planned set editing', () => {
 
     const edited = updateSet(added, 0, original.id, { reps: 3 });
     expect(seedUntouchedSet(edited, 0, original, seed)).toBe(edited);
+    const ticked = toggleSetDone(added, 0, original.id);
+    expect(seedUntouchedSet(ticked, 0, original, seed)).toBe(ticked);
+    const warmup = updateSet(added, 0, original.id, { isWarmup: true });
+    expect(seedUntouchedSet(warmup, 0, original, seed)).toBe(warmup);
     const removed = removeSet(added, 0, original.id);
     expect(seedUntouchedSet(removed, 0, original, seed)).toBe(removed);
   });

@@ -52,6 +52,7 @@ interface SetRowProps {
   backoff: BackoffSuggestion | null;
   onChange: (changes: Partial<Omit<DraftSet, 'id'>>) => void;
   menuRef: Ref<HTMLButtonElement>;
+  onTouched?: () => void;
   onRemove: () => void;
   onToggleDone: () => void;
   doneLabel?: string;
@@ -200,6 +201,7 @@ export const SetRow = memo(function SetRow({
   backoff,
   onChange,
   menuRef,
+  onTouched,
   onRemove,
   onToggleDone,
   doneLabel = `Done set ${setNumber}`,
@@ -236,7 +238,13 @@ export const SetRow = memo(function SetRow({
     .filter((name) => name !== null)
     .join(' ');
   return (
-    <li ref={row} className={rowClass} aria-label={rowLabel} aria-current={current ? 'step' : undefined}>
+    <li
+      ref={row}
+      className={rowClass}
+      aria-label={rowLabel}
+      aria-current={current ? 'step' : undefined}
+      onFocus={onTouched}
+    >
       <span className="set-number">
         {setNumber}
         {set.isWarmup && (

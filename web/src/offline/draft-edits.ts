@@ -172,7 +172,9 @@ export function seedUntouchedSet(
     current !== undefined &&
     current.weightKg === original.weightKg &&
     current.reps === original.reps &&
-    current.effort === original.effort;
+    current.effort === original.effort &&
+    current.done === original.done &&
+    current.isWarmup === original.isWarmup;
   return untouched ? updateSet(draft, exerciseIndex, original.id, seed) : draft;
 }
 
