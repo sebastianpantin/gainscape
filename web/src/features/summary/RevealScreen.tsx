@@ -1,9 +1,11 @@
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { levelProgress } from '@domain/index.ts';
+import type { DropSummary } from '@domain/types.ts';
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CountUp } from '../../components/CountUp.tsx';
 import { LevelUpIcon, SkillIcon, TrophyIcon } from '../../components/PixelArt.tsx';
+import type { CatalogItem } from '../../lib/collection/item-rules.ts';
 import type { Skill } from '../../lib/exercises/catalog-rules.ts';
 import {
   celebrate,
@@ -49,11 +51,14 @@ import {
 } from './reveal-rules.ts';
 import { describeRecord } from '../../lib/workout/record-text-rules.ts';
 import { type LoadedItems, LootPanel } from './LootPanel.tsx';
+import { ShareCardPanel } from './ShareCardPanel.tsx';
 
 const TOTAL_COUNT_UP_MS = 900;
 const INTERACTIVE_ELEMENTS = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"]';
 
 const NO_SKILLS: readonly Skill[] = [];
+const NO_DROPS: readonly DropSummary[] = [];
+const NO_ITEMS: readonly CatalogItem[] = [];
 
 function loadedAfterMount<Loaded>(query: UseQueryResult<CacheFirstLoad<Loaded>>): Loaded | null {
   return query.isFetchedAfterMount && query.isSuccess ? query.data.loaded : null;
@@ -271,6 +276,8 @@ export function RevealScreen({ userId }: RevealScreenProps) {
   const questLog = loadedAfterMount(
     useQuery({ ...questsQuery(userId), enabled: hasQuestNews, refetchOnMount: 'always' }),
   );
+  const [lootShown, setLootShown] = useState(summary?.lootOpened === true);
+  const showLoot = useCallback(() => setLootShown(true), []);
   const sessionId = summary?.sessionId;
   const timeline = revealTimeline(revealShape(summary));
   const takeoverContent = levelUpTakeover(summary?.levelUps ?? []);
@@ -344,6 +351,8 @@ export function RevealScreen({ userId }: RevealScreenProps) {
     (exerciseId) => exercises.find((exercise) => exercise.id === exerciseId)?.name ?? 'Exercise',
     unitPref,
   );
+
+  const drops = freshDrops ?? summary.drops ?? [];
 
   return (
     <main className={phase === 'playing' ? 'screen stack' : 'screen stack reveal-still'}>
@@ -463,9 +472,21 @@ export function RevealScreen({ userId }: RevealScreenProps) {
       <LootPanel
         userId={userId}
         sessionIds={outcome?.sessionIds ?? []}
-        drops={freshDrops ?? summary.drops ?? []}
+        drops={drops}
         items={items}
         delayS={timeline.lootDelayS}
+        onShown={showLoot}
+      />
+      <ShareCardPanel
+        settled={phase !== 'playing' && items !== 'loading'}
+        lootWaiting={drops.length > 0 && !lootShown}
+        userId={userId}
+        summary={summary}
+        drops={lootShown ? drops : NO_DROPS}
+        items={Array.isArray(items) ? items : NO_ITEMS}
+        skills={skills}
+        exercises={exercises}
+        standing={standing}
       />
       {summary.days && summary.days.length > 1 && (
         <ul className="menu-list" aria-label="Workouts saved">
