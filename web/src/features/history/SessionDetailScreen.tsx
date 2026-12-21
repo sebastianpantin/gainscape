@@ -195,7 +195,12 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
             void wrote(queryClient, { change: 'workout-changed' });
             setLoaded(
               (current) =>
-                current && { ...current, session: { ...current.session, revision: saved.revision }, original: saved },
+                current && {
+                  ...current,
+                  session: { ...current.session, revision: saved.revision },
+                  original: saved,
+                  summaryOutdated: true,
+                },
             );
             return setEdit(saved);
           }
@@ -261,7 +266,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
     />
   );
 
-  const shareCard = !session.historyOnly && !changed && (
+  const shareCard = !session.historyOnly && !changed && !loaded.summaryOutdated && (
     <PastShareCard userId={userId} session={session} exercises={loaded.exercises} />
   );
 
