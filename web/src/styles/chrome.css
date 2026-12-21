@@ -158,7 +158,7 @@
 }
 
 .scene-frame.second {
-  visibility: hidden;
+  opacity: 0;
   animation-name: two-frame-second;
 }
 
@@ -269,7 +269,7 @@
 }
 
 .character-frame.bobbed {
-  visibility: hidden;
+  opacity: 0;
   animation-name: two-frame-second;
 }
 
@@ -287,19 +287,19 @@
 
 @keyframes two-frame-first {
   0% {
-    visibility: visible;
+    opacity: 1;
   }
   50% {
-    visibility: hidden;
+    opacity: 0;
   }
 }
 
 @keyframes two-frame-second {
   0% {
-    visibility: hidden;
+    opacity: 0;
   }
   50% {
-    visibility: visible;
+    opacity: 1;
   }
 }
 

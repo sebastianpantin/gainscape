@@ -16,6 +16,9 @@ const COLOUR_LITERAL =
   /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|(?<![-\w])(?:black|white|red|green|blue|gray|grey|silver|orange|yellow|purple)(?![-\w])/i;
 const TOKEN_REFERENCE = /var\(--[a-z0-9-]+\)/g;
 const DISPLAY_FONT_SIZES = ['1.05rem', '1.15rem', '1.6rem', '1.75rem', '1.9rem', '2.1rem', '2.75rem', '2.9rem'];
+const COMPOSITED_PROPERTIES = ['opacity', 'transform', 'filter', 'rotate', 'scale', 'translate'];
+const PAINTED_LOOPS_ON_THE_REVEAL = ['legendary-glow'];
+const LAYOUT_PROPERTIES = /\b(?:all|width|height|inset|top|right|bottom|left|margin|padding|inline-size|block-size)\b/;
 const MAX_CONTROL_BEVELS = 10;
 const MIN_TYPE_STEP_RATIO = 1.08;
 const BEVELLED_SURFACES = new Set([
@@ -235,5 +238,38 @@ describe('stylesheet rules', () => {
       });
     }
     expect(offScale).toEqual([]);
+  });
+
+  it('loops only composited properties, so an idle screen does no main-thread work per frame', () => {
+    const animated = areaRules.flatMap(({ rule }) => {
+      const values = declarations(rule).filter(({ prop }) => prop === 'animation' || prop === 'animation-name');
+      const looping = selectorsOf(rule).some((selector) => /^\.(?:scene|character)-frame/.test(selector));
+      return values
+        .filter(({ value }) => looping || /\binfinite\b/.test(value))
+        .flatMap(({ value }) => value.split(/[\s,]+/));
+    });
+    const painted: string[] = [];
+    let checked = 0;
+    for (const { file, root } of areaSheets) {
+      root.walkAtRules('keyframes', (keyframes) => {
+        if (!animated.includes(keyframes.params) || PAINTED_LOOPS_ON_THE_REVEAL.includes(keyframes.params)) return;
+        checked += 1;
+        keyframes.walkDecls(({ prop }) => {
+          if (!COMPOSITED_PROPERTIES.includes(prop)) painted.push(`${file}: ${keyframes.params}: ${prop}`);
+        });
+      });
+    }
+    expect(checked).toBeGreaterThan(4);
+    expect(painted).toEqual([]);
+  });
+
+  it('never transitions a layout property, so the rest timer does not lay out the workout every frame', () => {
+    const laidOut: string[] = [];
+    for (const { file, root } of areaSheets) {
+      root.walkDecls(/^transition(-property)?$/, ({ value }) => {
+        if (LAYOUT_PROPERTIES.test(value)) laidOut.push(`${file}: ${value}`);
+      });
+    }
+    expect(laidOut).toEqual([]);
   });
 });

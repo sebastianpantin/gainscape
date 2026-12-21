@@ -68,7 +68,7 @@ export function RestTimerBar({
         )}
         {leftFraction !== null && (
           <span className="rest-progress" aria-hidden="true">
-            <span style={{ width: `${leftFraction * 100}%` }} />
+            <span style={{ transform: `translateX(${leftFraction * 100}%)` }} />
           </span>
         )}
         <button
