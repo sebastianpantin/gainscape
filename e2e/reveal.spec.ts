@@ -244,6 +244,29 @@ test('the view follows the reveal down to the chest, but never again once the li
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test('the view stops following once something else has scrolled, as a screen reader does without a touch or a key', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await register(page, uniqueUsername('rv_reader'));
+  await logBench(page);
+  await openTab(page, 'Train');
+  await logBench(page, 80);
+  await page.evaluate(
+    () =>
+      new Promise<void>((scrolledBack) => {
+        const scrollBack = () => {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          scrolledBack();
+        };
+        window.addEventListener('scrollend', scrollBack, { once: true });
+      }),
+  );
+  await expect(skipButton(page)).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForTimeout(3_000);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('Skip has its own opaque strip, so it never sits on top of the reveal', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.clock.install();

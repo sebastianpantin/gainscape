@@ -4,6 +4,7 @@ import { followScrollPx, type FollowSection, type FollowStop } from './reveal-ru
 
 export type FollowedSections = Partial<Record<FollowSection, HTMLElement | null>>;
 
+const SCROLL_ROUNDING_PX = 2;
 const TAKEN_OVER_BY = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
 
 function scrollNeededFor(section: HTMLElement): number {
@@ -27,27 +28,37 @@ export function useRevealFollow(
 
   useEffect(() => {
     if (!follows || reducedMotion) return;
-    let moved = false;
+    let targetPx = 0;
+    let reachedPx = 0;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const stop = () => {
       for (const timer of timers) clearTimeout(timer);
       timers = [];
       for (const taking of TAKEN_OVER_BY) window.removeEventListener(taking, handOver, { capture: true });
+      window.removeEventListener('scroll', stopOnForeignScroll);
     };
     const handOver = () => {
       stop();
-      if (moved) window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+      if (targetPx > 0) window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+    };
+    const stopOnForeignScroll = () => {
+      if (targetPx === 0) return;
+      const { scrollY } = window;
+      if (scrollY < reachedPx - SCROLL_ROUNDING_PX || scrollY > targetPx + SCROLL_ROUNDING_PX) stop();
+      reachedPx = scrollY;
     };
     const visit = ({ section }: FollowStop) => {
-      if (!moved && window.scrollY > 0) return stop();
+      if (targetPx === 0 && window.scrollY > 0) return stop();
       const element = sections.current[section];
       const distance = element ? scrollNeededFor(element) : 0;
       if (distance === 0) return;
-      moved = true;
-      window.scrollBy({ top: distance, behavior: 'smooth' });
+      reachedPx = window.scrollY;
+      targetPx = reachedPx + distance;
+      window.scrollTo({ top: targetPx, behavior: 'smooth' });
     };
     timers = (JSON.parse(itinerary) as FollowStop[]).map((next) => setTimeout(() => visit(next), next.atMs));
     for (const taking of TAKEN_OVER_BY) window.addEventListener(taking, handOver, { capture: true, passive: true });
+    window.addEventListener('scroll', stopOnForeignScroll, { passive: true });
     return stop;
   }, [follows, reducedMotion, itinerary, sections]);
 }
