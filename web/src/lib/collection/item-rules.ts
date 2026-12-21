@@ -167,6 +167,20 @@ export function colorFor(item: Pick<CatalogItem, 'tier'>): string {
   return item.tier ? TIER_COLORS[item.tier] : UNTIERED_COLOR;
 }
 
+export function heldBefore(
+  held: HeldItems,
+  drops: readonly Pick<DropSummary, 'itemId' | 'quantity'>[],
+): Map<string, HeldItem> {
+  const before = new Map(held);
+  for (const { itemId, quantity } of drops) {
+    const entry = before.get(itemId);
+    if (!entry) continue;
+    if (entry.quantity > quantity) before.set(itemId, { ...entry, quantity: entry.quantity - quantity });
+    else before.delete(itemId);
+  }
+  return before;
+}
+
 export function companionPet(
   items: readonly CatalogItem[],
   held: HeldItems,

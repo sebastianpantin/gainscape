@@ -1,4 +1,4 @@
-import { type Ref, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { canSharePicture, sharePicture } from '../../lib/platform/share-picture.ts';
 import { useToast } from '../../lib/ui/toast.ts';
 import { shareCardAlt, shareCardFileName } from './share-card-rules.ts';
@@ -13,16 +13,25 @@ function sharesPictures(): boolean {
 
 interface ShareCardPanelProps extends ShareCardFacts {
   settled: boolean;
-  lootWaiting: boolean;
-  headingRef?: Ref<HTMLHeadingElement>;
+  focusOnOpen?: boolean;
 }
 
-export function ShareCardPanel({ settled, lootWaiting, headingRef, ...facts }: ShareCardPanelProps) {
+export function ShareCardPanel({ settled, focusOnOpen = false, ...facts }: ShareCardPanelProps) {
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const { showToast } = useToast();
   const [canShare] = useState(sharesPictures);
   const { model, localDate } = useShareCardModel(facts, settled);
   const { canvas, picture, redraw } = useShareCardPicture(model);
+
+  useEffect(() => {
+    if (focusOnOpen) heading.current?.focus();
+  }, [focusOnOpen]);
+
+  const tryAgain = () => {
+    redraw();
+    heading.current?.focus();
+  };
 
   const share = async (png: Blob) => {
     const file = new File([png], shareCardFileName(localDate), { type: PICTURE_TYPE });
@@ -31,7 +40,7 @@ export function ShareCardPanel({ settled, lootWaiting, headingRef, ...facts }: S
 
   return (
     <section className="panel stack" aria-labelledby={headingId}>
-      <h2 id={headingId} ref={headingRef} tabIndex={-1}>
+      <h2 id={headingId} ref={heading} tabIndex={-1}>
         Share
       </h2>
       <canvas
@@ -40,13 +49,13 @@ export function ShareCardPanel({ settled, lootWaiting, headingRef, ...facts }: S
         role="img"
         aria-label={model ? shareCardAlt(model) : 'Picture of your workout'}
       />
-      {lootWaiting && <p className="muted tiny">Open your loot to add the best drop.</p>}
+      {facts.lootWaiting && <p className="muted tiny">Open your loot to add the best drop.</p>}
       {picture.kind === 'failed' ? (
         <>
           <p className="problem" role="alert">
             Couldn't draw the picture.
           </p>
-          <button type="button" className="button" onClick={redraw}>
+          <button type="button" className="button" onClick={tryAgain}>
             Try again
           </button>
         </>
