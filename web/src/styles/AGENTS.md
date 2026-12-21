@@ -10,7 +10,8 @@ The whole visual layer. `tokens.css` defines the design tokens as CSS custom pro
 ## Map
 
 - `tokens.css`: the colour palette, spacing (`--space-0-5` to `--space-6`; there is no `--space-5`), the type scale (`--font-size-2xs` 0.75rem to `--font-size-3xl` 2rem), `--tap-target`, `--tab-bar-height`, and the bevel and text-shadow recipes.
-- `app.css` imports, in cascade order: `base.css`, `chrome.css`, `workout.css`, `reveal.css`, `skills.css`, `collection.css`, `friends.css`, `profile.css`, `settings.css`, `history.css`, then `motion.css` (the one `prefers-reduced-motion: reduce` block) last. Import order is cascade order: add a rule to its area file, and add a new file to `app.css` in the right place. Flat class selectors, no preprocessor, no CSS modules.
+- `fonts.css`: the `@font-face` rules for the `@fontsource` files, latin and latin-ext subsets only to keep the precache small (latin-ext covers names like ł, ő, ş). Each face carries its `unicode-range`: the per-subset `@fontsource` stylesheets have none, so with them every page downloaded latin-ext before latin.
+- `app.css` imports, in cascade order: `fonts.css`, `base.css`, `chrome.css`, `workout.css`, `reveal.css`, `skills.css`, `collection.css`, `friends.css`, `profile.css`, `settings.css`, `history.css`, then `motion.css` (the one `prefers-reduced-motion: reduce` block) last. Import order is cascade order: add a rule to its area file, and add a new file to `app.css` in the right place. Flat class selectors, no preprocessor, no CSS modules.
 
 ## Rules and gotchas
 
@@ -30,6 +31,7 @@ The whole visual layer. `tokens.css` defines the design tokens as CSS custom pro
 - `.route-view`'s `route-enter` is an opacity-only fade. A transform would make it the containing block of its `position: fixed` children.
 - `.toast-region` sits fixed above the tab bar, the safe area and the taller of the active workout bar slot and the measured `--finish-bar-height`, with `z-index: 25` and `pointer-events: none`.
 - `.reveal-still` turns off the reveal's `rise`, `pop` and `gain-added` animations once the reveal is skipped or settled.
+- An animation that loops, and any transition, uses only `transform`, `opacity` or `filter` **(guard)**: animating `width` or `visibility` kept a phone's main thread busy for a whole rest.
 - Put every new animation inside the existing `prefers-reduced-motion: reduce` block in `motion.css`, which `app.css` imports last.
 - Class names are the contract with the TSX in `../components/`, `../features/` and `../pwa/`. Rename them in both places and check `e2e/` selectors that use class names.
 - Token values are copied elsewhere. Keep these in sync:

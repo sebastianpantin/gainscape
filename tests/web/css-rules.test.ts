@@ -272,4 +272,17 @@ describe('stylesheet rules', () => {
     }
     expect(laidOut).toEqual([]);
   });
+
+  it('gives every font file its unicode range, so names in plain latin never download latin-ext', () => {
+    const fonts = sheets.find(({ file }) => file === 'fonts.css')!.root;
+    const ranges = new Map<string, string>();
+    fonts.walkAtRules('font-face', (face) => {
+      const valueOf = (prop: string) =>
+        face.nodes?.find((node): node is Declaration => node.type === 'decl' && node.prop === prop)?.value ?? '';
+      ranges.set(valueOf('src'), valueOf('unicode-range'));
+    });
+    expect(ranges.size).toBe(8);
+    for (const [source, range] of ranges)
+      expect(range, source).toMatch(source.includes('latin-ext') ? /^U\+0100-02BA,/ : /^U\+0000-00FF,/);
+  });
 });
