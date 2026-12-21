@@ -20,9 +20,11 @@ import {
   type SkillDef,
   type StrengthState,
 } from '@domain/index.ts';
+import { type ActivityShare } from '../../lib/exercises/catalog-rules.ts';
 import { isLoggableBout } from '../../lib/workout/cardio-rules.ts';
 import { type RecordBaseline } from '../../lib/workout/session-baseline-rules.ts';
 import { type PreviewRecord, recordOfResult, recordStateFrom } from './record-preview.ts';
+import { type SkillXpPart } from './xp-tracker-rules.ts';
 import { formatXp } from '../../lib/format.ts';
 import type {
   CardioDraftExercise,
@@ -46,6 +48,10 @@ export interface SetPreview {
 const UNKNOWN_PREVIEW: SetPreview = Object.freeze({ xp: 0, basis: 'unknown', estimatedRirForXp: null });
 const WARMUP_PREVIEW: SetPreview = Object.freeze({ xp: 0, basis: 'warmup', estimatedRirForXp: null });
 const PREVIEW_SKILL_ID = 'preview';
+const UNSPLIT_SHARES: readonly ActivityShare[] = [
+  { skillKey: PREVIEW_SKILL_ID, shareBasisPoints: FULL_SHARE_BASIS_POINTS },
+];
+const NO_SKILL_XP: readonly SkillXpPart[] = Object.freeze([]);
 const PREVIEW_SESSION_ID = 'preview';
 const PREVIEW_STARTED_AT = '1970-01-01T00:00:00.000Z';
 const REPS_MODEL_PLACEHOLDER_BODYWEIGHT_KG = 0;
@@ -111,13 +117,22 @@ function previewBout(bout: CardioDraftSet, exerciseId: string, position: number)
   return { kind: 'cardio', id, exerciseId, position, durationS, distanceM, interval, effort };
 }
 
-function liftDefinition(exercise: LiftDraftExercise | HoldDraftExercise, builtIn: boolean): LiftExerciseDef {
+function toSkillShares(shares: readonly ActivityShare[]) {
+  return shares.map(({ skillKey, shareBasisPoints }) => ({ skillId: skillKey, shareBasisPoints }));
+}
+
+function liftDefinition(
+  exercise: LiftDraftExercise | HoldDraftExercise,
+  builtIn: boolean,
+  knownShares: readonly ActivityShare[],
+): LiftExerciseDef {
+  const shareTotal = knownShares.reduce((sum, share) => sum + share.shareBasisPoints, 0);
   return {
     id: exercise.exerciseId,
     loadType: exercise.loadType,
     ...(exercise.modality === 'hold' ? { measure: exercise.measure } : {}),
     builtIn,
-    shares: [{ skillId: PREVIEW_SKILL_ID, shareBasisPoints: FULL_SHARE_BASIS_POINTS }],
+    shares: toSkillShares(shareTotal === FULL_SHARE_BASIS_POINTS ? knownShares : UNSPLIT_SHARES),
   };
 }
 
@@ -164,7 +179,7 @@ function cardioDefinition({ exerciseId, activity }: CardioDraftExercise, builtIn
     id: exerciseId,
     modality: 'cardio',
     builtIn,
-    shares: activity.shares.map((share) => ({ skillId: share.skillKey, shareBasisPoints: share.shareBasisPoints })),
+    shares: toSkillShares(activity.shares),
     cardio: {
       paceUnit: activity.paceUnit,
       referencePaceSPerKm: activity.referencePaceSPerKm,
@@ -175,15 +190,9 @@ function cardioDefinition({ exerciseId, activity }: CardioDraftExercise, builtIn
   };
 }
 
-function previewDefinition(exercise: DraftExercise, builtIn: boolean): ExerciseDef {
-  return exercise.modality === 'cardio' ? cardioDefinition(exercise, builtIn) : liftDefinition(exercise, builtIn);
-}
-
-function previewSkills(exercises: readonly DraftExercise[]): SkillDef[] {
-  const cardioKeys = exercises.flatMap((exercise) =>
-    exercise.modality === 'cardio' ? exercise.activity.shares.map((share) => share.skillKey) : [],
-  );
-  return [PREVIEW_SKILL_ID, ...new Set(cardioKeys)].map((key, sortOrder) => ({
+function previewSkills(definitions: Iterable<ExerciseDef>, skillOrder: readonly string[]): SkillDef[] {
+  const usedKeys = [...definitions].flatMap((definition) => definition.shares.map((share) => share.skillId));
+  return [...new Set([...skillOrder, ...usedKeys])].map((key, sortOrder) => ({
     id: key,
     key,
     sortOrder,
@@ -203,7 +212,7 @@ function placeCardio(exercise: CardioDraftExercise, firstPosition: number): Plac
 
 function placeSets(
   exercises: readonly DraftExercise[],
-  isBuiltIn: (exerciseId: string) => boolean,
+  liftDefinitionOf: (exercise: LiftDraftExercise | HoldDraftExercise) => LiftExerciseDef,
   strength: StrengthState | null,
   bodyweightKg: number | null,
   cfg: BalanceConfig,
@@ -213,7 +222,7 @@ function placeSets(
     const firstPosition = position;
     position += exercise.sets.length;
     if (exercise.modality === 'cardio') return placeCardio(exercise, firstPosition);
-    const definition = liftDefinition(exercise, isBuiltIn(exercise.exerciseId));
+    const definition = liftDefinitionOf(exercise);
     if (exercise.modality === 'hold') {
       return exercise.sets.map((set, index): PlacedSet => ({
         input: previewHold(set, definition, firstPosition + index, bodyweightKg, cfg),
@@ -248,12 +257,15 @@ export interface PreviewContext {
   strength: StrengthState | null;
   bodyweightKg: number | null;
   recordBaseline: RecordBaseline | null;
+  sharesOf?: (exerciseId: string) => readonly ActivityShare[];
+  skillOrder?: readonly string[];
   cfg?: BalanceConfig;
 }
 
 export interface DraftPreview {
   previews: SetPreview[][];
   records: (PreviewRecord | null)[][];
+  skillXp: (readonly SkillXpPart[])[][];
 }
 
 function doneInputsOf(placed: readonly PlacedSet[][], exerciseIndexes: readonly number[]): SetInput[] {
@@ -262,16 +274,37 @@ function doneInputsOf(placed: readonly PlacedSet[][], exerciseIndexes: readonly 
   );
 }
 
+function skillPartsOf(result: SetResult | undefined): readonly SkillXpPart[] {
+  return (result?.skillXp ?? []).flatMap(({ skillId, xp }) =>
+    skillId === PREVIEW_SKILL_ID ? [] : [{ skillKey: skillId, xp }],
+  );
+}
+
 export function previewDraft(
   draft: DraftDays,
-  { isBuiltIn, strength, bodyweightKg, recordBaseline, cfg = DEFAULT_BALANCE }: PreviewContext,
+  {
+    isBuiltIn,
+    strength,
+    bodyweightKg,
+    recordBaseline,
+    sharesOf = () => UNSPLIT_SHARES,
+    skillOrder = [],
+    cfg = DEFAULT_BALANCE,
+  }: PreviewContext,
 ): DraftPreview {
   const { exercises } = draft;
-  const definitions = new Map(
-    exercises.map((exercise) => [exercise.exerciseId, previewDefinition(exercise, isBuiltIn(exercise.exerciseId))]),
+  const liftDefinitionOf = (exercise: LiftDraftExercise | HoldDraftExercise) =>
+    liftDefinition(exercise, isBuiltIn(exercise.exerciseId), sharesOf(exercise.exerciseId));
+  const definitions = new Map<string, ExerciseDef>(
+    exercises.map((exercise) => [
+      exercise.exerciseId,
+      exercise.modality === 'cardio'
+        ? cardioDefinition(exercise, isBuiltIn(exercise.exerciseId))
+        : liftDefinitionOf(exercise),
+    ]),
   );
-  const catalog: Catalog = { skills: previewSkills(exercises), exercises: definitions };
-  const placed = placeSets(exercises, isBuiltIn, strength, bodyweightKg, cfg);
+  const catalog: Catalog = { skills: previewSkills(definitions.values(), skillOrder), exercises: definitions };
+  const placed = placeSets(exercises, liftDefinitionOf, strength, bodyweightKg, cfg);
   const runSession = (inputs: SetInput[], records: RecordState = NO_RECORDS) => {
     const { nextState, outputs } = processSession(
       { skillXp: {}, bodyweightKg, records },
@@ -311,7 +344,14 @@ export function previewDraft(
       recordBaseline !== null && entry.done && entry.input ? recordOfResult(doneResults.get(entry.input.id)) : null,
     ),
   );
-  return { previews, records: previewRecords };
+  const skillXp = placed.map((sets, exerciseIndex) =>
+    sets.map((entry, setIndex) =>
+      entry.done && entry.input && previews[exerciseIndex][setIndex] !== UNKNOWN_PREVIEW
+        ? skillPartsOf(doneResults.get(entry.input.id))
+        : NO_SKILL_XP,
+    ),
+  );
+  return { previews, records: previewRecords, skillXp };
 }
 
 export function previewXpLabel(preview: SetPreview): string {

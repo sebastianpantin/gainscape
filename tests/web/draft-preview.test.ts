@@ -271,3 +271,80 @@ describe('previewDraft', () => {
     expect(record?.kind === 'cardio' && record.gains.map((gain) => gain.kind)).toEqual(['distance', 'duration']);
   });
 });
+
+describe('previewDraft skill split', () => {
+  const benchShares = [
+    { skillKey: 'chest', shareBasisPoints: 6_000 },
+    { skillKey: 'arms', shareBasisPoints: 2_500 },
+    { skillKey: 'shoulders', shareBasisPoints: 1_500 },
+  ];
+  const skillOrder = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'endurance'];
+  const sharesOf = (exerciseId: string) => (exerciseId === 'bench' ? benchShares : []);
+
+  function serverSkillXp(sets: DraftSet[]) {
+    const catalog: Catalog = {
+      skills: skillOrder.map((key, sortOrder) => ({ id: key, key, sortOrder, combatWeight: 0 })),
+      exercises: new Map([
+        [
+          'bench',
+          {
+            id: 'bench',
+            loadType: 'external',
+            builtIn: true,
+            shares: benchShares.map(({ skillKey, shareBasisPoints }) => ({ skillId: skillKey, shareBasisPoints })),
+          },
+        ],
+      ]),
+    };
+    const inputs = sets.map((set, position) => ({
+      id: set.id,
+      exerciseId: 'bench',
+      position,
+      weightKg: set.weightKg,
+      reps: set.reps,
+      isWarmup: set.isWarmup,
+      effort: set.effort,
+      recordedEffectiveLoadKg: set.weightKg,
+    }));
+    const { outputs } = processSession(
+      { skillXp: {}, bodyweightKg: BODYWEIGHT_KG },
+      { id: 'server', startedAt: '2026-10-01T10:00:00.000Z', sets: inputs },
+      DEFAULT_BALANCE,
+      { catalog, strength: trained },
+    );
+    return outputs.sets.map((set) => set.skillXp.map(({ skillId, xp }) => ({ skillKey: skillId, xp })));
+  }
+
+  it('splits the XP of each set over the skills of its lift exactly as the server does', () => {
+    const sets = [
+      liftSet(80, 5),
+      liftSet(82.5, 5),
+      liftSet(77.5, 7),
+      liftSet(75, 9),
+      liftSet(40, 5, { isWarmup: true }),
+    ];
+    const { previews, skillXp } = previewDraft(
+      { exercises: [lift('bench', 'external', sets)] },
+      context({ sharesOf, skillOrder }),
+    );
+    expect(skillXp[0]).toEqual(serverSkillXp(sets));
+    expect(skillXp[0].map((parts) => parts.reduce((sum, part) => sum + part.xp, 0))).toEqual(
+      previews[0].map((preview) => preview.xp),
+    );
+  });
+
+  it('gives cardio its activity skills', () => {
+    const { previews, skillXp } = previewDraft({ exercises: [run(5000)] }, context({ sharesOf, skillOrder }));
+    expect(skillXp).toEqual([[[{ skillKey: 'endurance', xp: previews[0][0].xp }]]]);
+  });
+
+  it('names no skill for a lift whose shares are unknown or do not add up, and keeps its XP', () => {
+    const draft = { exercises: [lift('bench', 'external', [liftSet(80, 5)])] };
+    const known = previewDraft(draft, context({ sharesOf, skillOrder }));
+    for (const shares of [[], [{ skillKey: 'chest', shareBasisPoints: 9_000 }]]) {
+      const preview = previewDraft(draft, context({ sharesOf: () => shares, skillOrder }));
+      expect(preview.skillXp).toEqual([[[]]]);
+      expect(preview.previews).toEqual(known.previews);
+    }
+  });
+});
