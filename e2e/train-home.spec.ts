@@ -111,7 +111,8 @@ test('your gym sits above the week strip with your character and pet; the next l
   await expect(page).toHaveURL(/\/skills\/quests$/);
   await openTab(page, 'Train');
   await expect(quest).toBeInViewport();
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.keyboard.press('Home');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   const questScroll = gym.getByRole('link', { name: 'Quest: X Marks the Squat. Open Quests', exact: true });
   await expectAboveTabBar(page, questScroll);
   await questScroll.click();
