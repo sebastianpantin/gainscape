@@ -59,6 +59,13 @@ export async function setDisplayName(username: string, displayName: string): Pro
   await db`update public.profiles set display_name = ${displayName} where username = ${username}`;
 }
 
+export async function setEverySkillXp(username: string, xp: number): Promise<void> {
+  await db`
+    insert into public.user_skills (user_id, skill_id, xp)
+    select p.id, s.id, ${xp} from public.profiles p cross join public.skills s where p.username = ${username}
+    on conflict (user_id, skill_id) do update set xp = excluded.xp`;
+}
+
 export async function heightOf(username: string): Promise<number | null> {
   const [row] = await db`
     select pp.height_cm::float as height_cm
