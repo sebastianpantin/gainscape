@@ -167,6 +167,16 @@ describe('shareCardLayout', () => {
     for (const { level } of crowded.levelUps) expect(shown).toContain(String(level));
   });
 
+  it('writes the skill names side by side in one size', () => {
+    const three = {
+      ...crowded,
+      levelUps: levelUps(3).map((entry, index) => ({ ...entry, name: ['Arms', 'Shoulders', 'Core'][index] })),
+    };
+    const names = texts(shareCardLayout(three, measure)).filter(({ text }) => /^(Arms|Should.*|Core)$/.test(text));
+    expect(names).toHaveLength(3);
+    expect(new Set(names.map(({ size }) => size)).size).toBe(1);
+  });
+
   it('collects the text a font must cover', () => {
     const text = shareCardText({ ...plain, record: { ...crowded.record!, exercise: 'Łydki' } });
     for (const character of 'Łydki') expect(text).toContain(character);

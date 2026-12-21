@@ -87,19 +87,16 @@ interface Moment {
   mood: ShareCardMood;
 }
 
-function momentOf(
-  levelUps: ShareCardInput['summary']['levelUps'],
-  recordCount: number,
-  item: CatalogItem | null,
-): Moment {
-  const takeover = levelUpTakeover(levelUps);
-  if (takeover?.tier === 'max') return { headline: takeoverKicker('max', 1), mood: 'grand' };
+function momentOf(levelUps: readonly ShareCardLevelUp[], recordCount: number, item: CatalogItem | null): Moment {
+  const biggest = levelUps[0];
+  const levelHeadline = biggest && `${biggest.name} level ${biggest.level}!`;
+  if (biggest?.tier === 'max') return { headline: levelHeadline, mood: 'grand' };
   if (item?.kind === 'pet') return { headline: 'New pet!', mood: 'grand' };
   if (item?.rarity === 'legendary') return { headline: 'Legendary drop!', mood: 'grand' };
-  if (takeover?.tier === 'milestone') return { headline: takeoverKicker('milestone', 1), mood: 'bright' };
+  if (biggest?.tier === 'milestone') return { headline: levelHeadline, mood: 'bright' };
   if (recordCount > 0)
     return { headline: recordCount === 1 ? 'New record!' : `${recordCount} new records!`, mood: 'bright' };
-  if (takeover) return { headline: takeoverKicker(takeover.tier, takeover.entries.length), mood: 'bright' };
+  if (biggest) return { headline: takeoverKicker(biggest.tier, levelUps.length), mood: 'bright' };
   if (item?.rarity === 'rare') return { headline: 'Rare drop!', mood: 'bright' };
   return { headline: 'Workout complete!', mood: 'plain' };
 }
@@ -114,24 +111,33 @@ function poseOf(
   return lifted ? 'lifting' : 'idle';
 }
 
+const SHORTEST_SHOWN_DURATION_MS = 60_000;
+
+function shownDuration({ startedAt, endedAt }: ShareCardInput['summary']): string | null {
+  if (!startedAt || !endedAt) return null;
+  const tooShort = Date.parse(endedAt) - Date.parse(startedAt) < SHORTEST_SHOWN_DURATION_MS;
+  return tooShort ? null : formatSessionDuration(startedAt, endedAt);
+}
+
 export function shareCardModel(input: ShareCardInput): ShareCardModel {
   const { summary, localDate, skills, exercises, drops, items, unit, look, pet, scene } = input;
   const best = bestRecord(summary.prs);
   const item = rarestItem(drops, items);
   const companion = item?.kind === 'pet' ? item : pet;
-  const { headline, mood } = momentOf(summary.levelUps, summary.prs.length, item);
+  const levelUps = (levelUpTakeover(summary.levelUps)?.entries ?? []).map(({ skill, to, tier }) => ({
+    skill,
+    name: skills.find(({ key }) => key === skill)?.name ?? labelOfKey(skill),
+    level: to,
+    tier,
+  }));
+  const { headline, mood } = momentOf(levelUps, summary.prs.length, item);
   return {
     date: formatSessionDate(localDate),
-    duration: summary.startedAt && summary.endedAt ? formatSessionDuration(summary.startedAt, summary.endedAt) : null,
+    duration: shownDuration(summary),
     headline,
     mood,
     xp: `+${formatXp(Math.round(sessionXp(summary)))}`,
-    levelUps: (levelUpTakeover(summary.levelUps)?.entries ?? []).map(({ skill, to, tier }) => ({
-      skill,
-      name: skills.find(({ key }) => key === skill)?.name ?? labelOfKey(skill),
-      level: to,
-      tier,
-    })),
+    levelUps,
     record: best
       ? {
           ...recordParts(

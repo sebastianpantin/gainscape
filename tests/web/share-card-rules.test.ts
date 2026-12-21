@@ -122,6 +122,11 @@ describe('shareCardModel', () => {
     expect(model.xp).toBe('+14');
   });
 
+  it('leaves out a duration under a minute, which only says the workout was logged afterwards', () => {
+    expect(shareCardModel(withSummary({ endedAt: '2026-12-21T17:00:20.000Z' })).duration).toBeNull();
+    expect(shareCardModel(withSummary({ endedAt: '2026-12-21T17:01:00.000Z' })).duration).toBe('1 min');
+  });
+
   it('picks the record with the biggest gain, in the unit the lifter reads', () => {
     const prs = [repMax('bench', 100, 97.5), repMax('curl', 30, 20, 8)];
     expect(shareCardModel(withSummary({ prs })).record).toEqual({
@@ -199,14 +204,19 @@ describe('shareCardModel', () => {
 
   it.each([
     [
-      'Max level!',
+      'Chest level 99!',
       'grand',
       { levelUps: [{ skill: 'chest', from: 98, to: 99 }], prs: [repMax('bench', 1, null)] },
       ['pelican'],
     ],
     ['New pet!', 'grand', { levelUps: [{ skill: 'chest', from: 49, to: 50 }] }, ['pelican']],
     ['Legendary drop!', 'grand', { prs: [repMax('bench', 1, null)] }, ['crown']],
-    ['Milestone!', 'bright', { levelUps: [{ skill: 'chest', from: 49, to: 50 }], prs: [repMax('bench', 1, null)] }, []],
+    [
+      'Chest level 50!',
+      'bright',
+      { levelUps: [{ skill: 'chest', from: 49, to: 50 }], prs: [repMax('bench', 1, null)] },
+      [],
+    ],
     ['New record!', 'bright', { levelUps: [{ skill: 'chest', from: 2, to: 3 }], prs: [repMax('bench', 1, null)] }, []],
     ['2 new records!', 'bright', { prs: [repMax('bench', 1, null), repMax('curl', 1, null)] }, []],
     ['Level up!', 'bright', { levelUps: [{ skill: 'chest', from: 2, to: 3 }] }, ['belt']],

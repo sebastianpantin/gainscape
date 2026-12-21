@@ -412,7 +412,7 @@ const CHIP_COLUMNS = [1, 1, 2, 3, 2, 3, 3, 4, 4, 5, 5] as const;
 const MOST_CHIPS = CHIP_COLUMNS.length - 1;
 const CHIP_PAD = 16;
 const SINGLE_CHIP = { height: 136, iconScale: 8, nameSizes: [80, 72, 64, 56, 48, 40, 32], levelSize: 128 };
-const NAMED_CHIP = { height: 104, iconScale: 5, nameSizes: [48, 40, 32], levelSize: 56 };
+const NAMED_CHIP = { height: 104, iconScale: 5, nameSizes: [48, 40, 32], levelSize: 64 };
 const SHORT_CHIP = { height: 84, iconScale: 5, levelSize: 56 };
 
 function skillSprite(skill: string): Sprite {
@@ -451,17 +451,30 @@ function singleChip(entry: ShareCardLevelUp, box: Box, measure: MeasureText): Ca
   ];
 }
 
-function namedChip(entry: ShareCardLevelUp, box: Box, measure: MeasureText): CardOp[] {
-  const { iconScale, nameSizes, levelSize } = NAMED_CHIP;
-  const textLeft = box.x + CHIP_PAD + 12 * iconScale + 12;
-  const width = box.x + box.w - 8 - textLeft;
-  const name = fittedText(entry.name, { sizes: nameSizes, width, lines: 1, measure });
-  const top = box.y + (box.h - capHeight(name.size) - 14 - capHeight(levelSize)) / 2;
+const NAME_TO_LEVEL = 12;
+
+function namedChipText(box: Pick<Box, 'x' | 'w'>): { left: number; width: number } {
+  const left = box.x + CHIP_PAD + 12 * NAMED_CHIP.iconScale + 12;
+  return { left, width: box.x + box.w - 8 - left };
+}
+
+function sharedNameSize(entries: readonly ShareCardLevelUp[], width: number, measure: MeasureText): number {
+  const sizes = entries.map(
+    ({ name }) => fittedText(name, { sizes: NAMED_CHIP.nameSizes, width, lines: 1, measure }).size,
+  );
+  return Math.min(...sizes);
+}
+
+function namedChip(entry: ShareCardLevelUp, box: Box, measure: MeasureText, nameSize: number): CardOp[] {
+  const { iconScale, levelSize } = NAMED_CHIP;
+  const { left, width } = namedChipText(box);
+  const name = fittedText(entry.name, { sizes: [nameSize], width, lines: 1, measure });
+  const top = box.y + (box.h - capHeight(nameSize) - NAME_TO_LEVEL - capHeight(levelSize)) / 2;
   return [
     ...chipPanel(entry, box),
     chipIcon(entry, box, iconScale),
-    textAt(name.lines[0], textLeft, top, name.size, 'text'),
-    textAt(String(entry.level), textLeft, top + capHeight(name.size) + 14, levelSize, levelColor(entry)),
+    textAt(name.lines[0], left, top, nameSize, 'text'),
+    textAt(String(entry.level), left, top + capHeight(nameSize) + NAME_TO_LEVEL, levelSize, levelColor(entry)),
   ];
 }
 
@@ -495,6 +508,7 @@ function levelUpBlock(levelUps: readonly ShareCardLevelUp[], measure: MeasureTex
         : [shortChip, SHORT_CHIP.height];
   const width = Math.floor((CONTENT.w - (columns - 1) * GAP) / columns);
   const rows = Math.ceil(shown.length / columns);
+  const nameSize = sharedNameSize(shown, namedChipText({ x: 0, w: width }).width, measure);
   return {
     height: rows * height + (rows - 1) * GAP,
     draw: (y) =>
@@ -503,7 +517,7 @@ function levelUpBlock(levelUps: readonly ShareCardLevelUp[], measure: MeasureTex
         const inRow = Math.min(columns, shown.length - row * columns);
         const indent = Math.floor((CONTENT.w - inRow * width - (inRow - 1) * GAP) / 2);
         const x = CONTENT.x + indent + (index % columns) * (width + GAP);
-        return chip(entry, { x, y: y + row * (height + GAP), w: width, h: height }, measure);
+        return chip(entry, { x, y: y + row * (height + GAP), w: width, h: height }, measure, nameSize);
       }),
   };
 }
