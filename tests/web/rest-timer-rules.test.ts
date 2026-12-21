@@ -11,6 +11,7 @@ import {
   REST_STEP_S,
   restClock,
   restLengthFor,
+  restOverWindow,
   restLeftFraction,
   restView,
   withChosenRest,
@@ -50,6 +51,17 @@ describe('rest timer', () => {
     });
     expect(restView(timer, now + seconds(60 + REST_OVER_SHOWN_S))).toEqual({ kind: 'idle' });
     expect(restView(null, now)).toEqual({ kind: 'idle' });
+  });
+
+  it('is over exactly inside its over window', () => {
+    const timer = startRest(now, 60, setId);
+    const [from, until] = restOverWindow(timer);
+    expect([from - 1, from, until - 1, until].map((at) => restView(timer, at).kind)).toEqual([
+      'resting',
+      'over',
+      'over',
+      'idle',
+    ]);
   });
 
   it('tells how much of the planned rest is left', () => {

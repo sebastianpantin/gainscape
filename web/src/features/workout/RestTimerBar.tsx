@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useEffect, useState } from 'react';
 import { REST_STEP_S, restClock, restLeftFraction, restView } from '../../lib/workout/rest-timer-rules.ts';
+import { type LifterMoment, lifterMoment } from './rest-lifter-rules.ts';
 import type { RestTimerControls } from './use-rest-timer.ts';
 
 const TICK_MS = 250;
@@ -7,6 +8,7 @@ const TICK_MS = 250;
 interface RestTimerBarProps extends RestTimerControls {
   focusAfterStop: () => HTMLElement | null;
   focusFallback: RefObject<HTMLElement | null>;
+  lifter?: (moment: LifterMoment) => ReactNode;
   prompt?: (moveFocusOn: () => void) => ReactNode;
 }
 
@@ -17,9 +19,11 @@ export function RestTimerBar({
   stop,
   focusAfterStop,
   focusFallback,
+  lifter,
   prompt,
 }: RestTimerBarProps) {
   const [tickedAt, setTickedAt] = useState(() => Date.now());
+  const [keepsRemove, setKeepsRemove] = useState(false);
   const now = Math.max(tickedAt, changedAt);
   const view = restView(timer, now);
   const showing = view.kind !== 'idle';
@@ -38,6 +42,7 @@ export function RestTimerBar({
     else focusFallback.current?.focus();
   };
   const stopAndFocus = () => {
+    setKeepsRemove(false);
     stop();
     moveFocusOn();
   };
@@ -49,6 +54,7 @@ export function RestTimerBar({
         <span className="visually-hidden" role="status">
           {resting ? '' : 'Rest over'}
         </span>
+        {timer && lifter?.(lifterMoment(timer, now))}
         {resting ? (
           <span className="rest-reading" key="resting">
             <span className="rest-label">Rest</span>
@@ -58,9 +64,6 @@ export function RestTimerBar({
           </span>
         ) : (
           <span className="rest-reading" key="over">
-            <span className="rest-label" aria-hidden="true">
-              Rest over
-            </span>
             <span className="rest-clock" role="timer" aria-label="Rest over by">
               +{restClock(view.overS)}
             </span>
@@ -71,22 +74,31 @@ export function RestTimerBar({
             <span style={{ transform: `translateX(${leftFraction * 100}%)` }} />
           </span>
         )}
-        <button
-          className="button icon"
-          type="button"
-          aria-label={`Remove ${REST_STEP_S} seconds`}
-          aria-disabled={!resting}
-          onClick={() => {
-            if (resting) adjust(-REST_STEP_S);
-          }}
-        >
-          −{REST_STEP_S}
-        </button>
+        {(resting || keepsRemove) && (
+          <button
+            className="button icon"
+            type="button"
+            aria-label={`Remove ${REST_STEP_S} seconds`}
+            aria-disabled={!resting}
+            onFocus={() => setKeepsRemove(true)}
+            onBlur={() => {
+              if (resting) setKeepsRemove(false);
+            }}
+            onClick={() => {
+              if (resting) adjust(-REST_STEP_S);
+            }}
+          >
+            −{REST_STEP_S}
+          </button>
+        )}
         <button
           className="button icon"
           type="button"
           aria-label={`Add ${REST_STEP_S} seconds`}
-          onClick={() => adjust(REST_STEP_S)}
+          onClick={() => {
+            setKeepsRemove(false);
+            adjust(REST_STEP_S);
+          }}
         >
           +{REST_STEP_S}
         </button>

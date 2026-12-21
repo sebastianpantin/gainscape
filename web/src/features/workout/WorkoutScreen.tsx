@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { ScreenSkeleton } from '../../components/ScreenSkeleton.tsx';
 import { TermHelpRow } from '../../components/TermHelpRow.tsx';
-import { formatCount, formatXp } from '../../lib/format.ts';
+import { formatXp } from '../../lib/format.ts';
 import { deviceStorage } from '../../lib/platform/keyed-store.ts';
 import { useIsOffline, useOnlineSignal } from '../../lib/platform/use-online.ts';
 import { usePreferences } from '../../lib/profile/preferences.ts';
@@ -33,6 +33,9 @@ import { LiftExerciseCard } from './LiftExerciseCard.tsx';
 import { LiftSupersetCard } from './LiftSupersetCard.tsx';
 import { NotifyPrompt } from './NotifyPrompt.tsx';
 import { OtherAccountDraftNotice } from './OtherAccountDraftNotice.tsx';
+import { FinishStatus } from './FinishStatus.tsx';
+import { nextSet } from './next-set-rules.ts';
+import { RestLifter } from './RestLifter.tsx';
 import { RestTimerBar } from './RestTimerBar.tsx';
 import { DiscardWorkoutDialog } from './DiscardWorkoutDialog.tsx';
 import { SavingWorkoutView } from './SavingWorkoutView.tsx';
@@ -51,7 +54,6 @@ import { useExerciseStrength, useSessionBaseline } from './use-session-strength.
 import { useSessionState } from './use-session-state.ts';
 import { useWakeLock } from './use-wake-lock.ts';
 import { useWorkoutCommands } from './use-workout-commands.ts';
-import { WorkoutClock } from './WorkoutClock.tsx';
 import { AddProgramDay } from './AddProgramDay.tsx';
 import { useProgramDays } from './use-program-days.ts';
 import { type DraftExercise } from '../../offline/draft-format.ts';
@@ -153,11 +155,12 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   const sessionBaseline = useSessionBaseline(userId, draft?.startedAt ?? null, onlineSignal);
   const bodyweightKg = useLatestBodyweight(userId);
   const start = useWorkoutStart({ userId, exercises, startWorkout, adjustProgram });
-  const { previews, records, feedbackFor } = useWorkoutPreviews({
+  const { previews, records, trackedAfter, feedbackFor } = useWorkoutPreviews({
     exercises,
     draft,
     baseline: sessionBaseline,
     bodyweightKg,
+    standing: standing.status === 'ready' ? standing.standing : null,
     unit: unitPref,
   });
   const commands = useWorkoutCommands({
@@ -370,7 +373,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
         </div>
       </header>
       <p className="visually-hidden" role="status">
-        {commands.announcement && <span key={commands.announcement.key}>{commands.announcement.text}</span>}
+        {commands.latestDrop && <span key={commands.latestDrop.key}>{commands.latestDrop.announcement}</span>}
       </p>
       <p className="visually-hidden" role="status">
         {pickedExercise && <span key={pickedExercise.key}>{pickedExercise.name} added</span>}
@@ -450,12 +453,15 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
         />
       )}
       <div ref={finishBar} className="finish-bar" tabIndex={-1}>
-        <p className="finish-status">
-          <span className="active-workout-clock">
-            <WorkoutClock startedAt={draft.startedAt} finishedAt={draft.finishedAt} />
-          </span>{' '}
-          · {formatCount(doneSetCount(draft), 'set')} done
-        </p>
+        <FinishStatus
+          startedAt={draft.startedAt}
+          doneSets={doneSetCount(draft)}
+          tracked={trackedAfter(commands.latestDrop?.setId ?? null)}
+          next={nextSet(draft, unitPref)}
+          drop={commands.drop}
+          restTimer={rest.timer}
+          restChangedAt={rest.changedAt}
+        />
         <RestTimerBar
           {...rest}
           focusAfterStop={() => {
@@ -463,6 +469,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
             return nextSetToLog(finishBar.current?.parentElement) ?? (finish && !finish.disabled ? finish : null);
           }}
           focusFallback={finishBar}
+          lifter={(moment) => <RestLifter userId={userId} moment={moment} />}
           prompt={(moveFocusOn) => <NotifyPrompt userId={userId} onAnswered={moveFocusOn} />}
         />
         {finishing.finishProblem && (
