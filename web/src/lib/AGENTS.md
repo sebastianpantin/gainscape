@@ -116,7 +116,7 @@ Files are grouped by area. A `-rules.ts` file sits in the same folder as its I/O
   - `readOnboarding` and `readLastSeenRelease` write the value back to tell `absent` from `unavailable`.
   - A blocked notify prompt counts as answered, so the prompt never nags.
 - `ui/use-count-up.ts` counts up from the value this device last showed (`ui/last-seen-number-store.ts`, per user and metric; the Train hero and Skills cards share skill XP). A first view, a drop and reduced motion jump straight to the value. The value is saved only when the count ends, so a screen left mid-count counts again.
-- Only `exerciseListLoadQuery` reads and writes the exercise cache (`loadExercisesCacheFirst`); imperative code uses `fetchQuery` or `fetchLatestExerciseList`. The cache holds every exercise, archived ones included. Every reader that wants the training list applies `activeExercises`. A cached activity without `tracksDistance` reads as true.
+- Only `exerciseListLoadQuery` reads and writes the exercise cache (`loadExercisesCacheFirst`); `collectionQuery` and imperative code use `fetchQuery` or `fetchLatestExerciseList`. The cache holds every exercise, archived ones included. Every reader that wants the training list applies `activeExercises`. A cached activity without `tracksDistance` reads as true.
 - Offline, fetchers fail at once (`failFastWhenOffline`, `OfflineError`), and cache-first loaders show the saved copy without sending a request. `useOnlineSignal` (`platform/use-online.ts`) gives loaders a reconnect counter to reload on.
 
 ### Browser behaviour

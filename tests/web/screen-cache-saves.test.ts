@@ -41,6 +41,7 @@ const { loadProfileCacheFirst, fetchProfile } = await import('../../web/src/lib/
 const { fetchPrograms, deleteProgram, saveProgram } = await import('../../web/src/lib/programs/programs.ts');
 const { loadStanding } = await import('../../web/src/lib/progress/standing-data.ts');
 const { loadCollectionCacheFirst } = await import('../../web/src/lib/collection/collection-data.ts');
+const { fetchExercises } = await import('../../web/src/lib/exercises/catalog.ts');
 const { profileCache } = await import('../../web/src/offline/profile-cache.ts');
 const { programListCache } = await import('../../web/src/offline/program-list-cache.ts');
 const { standingCache } = await import('../../web/src/offline/standing-cache.ts');
@@ -228,7 +229,7 @@ describe('saving screen caches after an online load', () => {
         },
       ],
     };
-    await loadCollectionCacheFirst(USER_ID);
+    await loadCollectionCacheFirst(USER_ID, () => fetchExercises({ includeArchived: true }));
     const saved = collectionCache.read(storage, USER_ID);
     expect(saved?.exercises.map((exercise) => [exercise.id, exercise.archived])).toEqual([
       ['bench', false],

@@ -107,7 +107,12 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   const onlineSignal = useOnlineSignal();
   const queryClient = useQueryClient();
   const standing = useStanding(userId);
-  const { program: activeProgram, loadStatus: programLoadStatus, adjust: adjustProgram } = useActiveProgram(userId);
+  const {
+    program: activeProgram,
+    templates: programTemplates,
+    loadStatus: programLoadStatus,
+    adjust: adjustProgram,
+  } = useActiveProgram(userId);
   const rest = useRestTimer(userId);
   useRestAlert(userId, rest.timer);
   const [keepAwake] = useState(() => readTrainingDeviceSettings(deviceStorage(), userId).keepAwake);
@@ -231,6 +236,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
         unit={unitPref}
         program={activeProgram}
         programLoadStatus={programLoadStatus}
+        templates={programTemplates}
         start={start}
         onboarding={onboarding}
         onFreestyleFromOnboarding={() => {

@@ -1,6 +1,5 @@
 import { type StrengthState } from '@domain/types.ts';
 import type { CardioRecordRow } from '../workout/cardio-rules.ts';
-import { fetchExercises } from '../exercises/catalog.ts';
 import { type CacheFirstLoad, isDeviceOffline, loadCacheFirstWhenOffline } from '../../offline/cache-first.ts';
 import { collectionCache, type SavedCollection } from '../../offline/collection-cache.ts';
 import { cachedExerciseFields } from '../exercises/catalog-cache.ts';
@@ -72,17 +71,22 @@ export interface Collection {
   data: CollectionData;
 }
 
-async function fetchSavedCollection(userId: string): Promise<SavedCollection> {
-  const [exercises, rows] = await Promise.all([fetchExercises({ includeArchived: true }), fetchCollectionRows(userId)]);
+type LoadExercises = () => Promise<Exercise[]>;
+
+async function fetchSavedCollection(userId: string, loadExercises: LoadExercises): Promise<SavedCollection> {
+  const [exercises, rows] = await Promise.all([loadExercises(), fetchCollectionRows(userId)]);
   collectionCache.save(deviceStorage(), userId, { exercises: exercises.map(cachedExerciseFields), rows });
   return { exercises, rows };
 }
 
-export async function loadCollectionCacheFirst(userId: string): Promise<CacheFirstLoad<Collection>> {
+export async function loadCollectionCacheFirst(
+  userId: string,
+  loadExercises: LoadExercises,
+): Promise<CacheFirstLoad<Collection>> {
   const load = await loadCacheFirstWhenOffline(
     isDeviceOffline,
     () => collectionCache.read(deviceStorage(), userId),
-    () => fetchSavedCollection(userId),
+    () => fetchSavedCollection(userId, loadExercises),
   );
   return { ...load, loaded: { exercises: load.loaded.exercises, data: collectionDataFrom(load.loaded.rows) } };
 }

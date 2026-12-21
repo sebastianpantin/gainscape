@@ -100,7 +100,11 @@ export function programsQuery(userId: string) {
 }
 
 export function collectionQuery(userId: string) {
-  return queryOptions({ queryKey: ['collection', userId] as const, queryFn: () => loadCollectionCacheFirst(userId) });
+  return queryOptions({
+    queryKey: ['collection', userId] as const,
+    queryFn: ({ client }) =>
+      loadCollectionCacheFirst(userId, async () => (await client.fetchQuery(exerciseListLoadQuery(userId))).loaded),
+  });
 }
 
 function completionPercent({ loaded }: CacheFirstLoad<Collection>): number {
