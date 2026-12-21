@@ -383,6 +383,7 @@ describe('complete-session with a program link', () => {
     ['with a numeric ref', { ref: 7, weightKg: 60, reps: 5, amrap: false }],
     ['with a ref longer than 100 characters', { ref: 'x'.repeat(101), weightKg: 60, reps: 5, amrap: false }],
     ['with a NUL character in the ref', { ref: 'mon-squat:\u00000', weightKg: 60, reps: 5, amrap: false }],
+    ['with half a surrogate pair in the ref', { ref: 'mon-squat:\ud8000', weightKg: 60, reps: 5, amrap: false }],
     ['with a weight that is not a number', { ref: 'mon-squat:0', weightKg: '60', reps: 5, amrap: false }],
     ['with fractional reps', { ref: 'mon-squat:0', weightKg: 60, reps: 4.5, amrap: false }],
     ['with fractional minimum reps', { ref: 'mon-squat:0', weightKg: 60, reps: 5, minReps: 2.5, amrap: false }],
