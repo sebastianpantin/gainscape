@@ -3,6 +3,9 @@ import { expect, test } from './support/fixtures.ts';
 import { expectNoAxeViolations } from './support/a11y.ts';
 import { logBench, logExercise, logWorkout, openTab, register, uniqueUsername } from './support/app.ts';
 import { activeDropsOfLatestSession, equipGear, grantItems, seedQuestProgress } from './support/db.ts';
+import { dayPicker, FIVE_THREE_ONE_ONE_RMS_KG, followProgram, programToday } from './support/program-enrollment.ts';
+
+const ONE_LINE_BIG_BUTTON_PX = 60;
 
 test.use({ viewport: { width: 360, height: 780 } });
 
@@ -107,6 +110,8 @@ test('your gym sits above the week strip with your character and pet; the next l
   await expect(page.getByRole('heading', { level: 1, name: 'Quests', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/skills\/quests$/);
   await openTab(page, 'Train');
+  await expect(quest).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
   const questScroll = gym.getByRole('link', { name: 'Quest: X Marks the Squat. Open Quests', exact: true });
   await expectAboveTabBar(page, questScroll);
   await questScroll.click();
@@ -115,6 +120,22 @@ test('your gym sits above the week strip with your character and pet; the next l
   await openTab(page, 'Train');
   await character.click();
   await expect(page).toHaveURL(/\/collection\/items$/);
+});
+
+test('a program follower can start today’s workout without scrolling on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await register(page, uniqueUsername('home_prog'));
+  await followProgram(page, '5/3/1', FIVE_THREE_ONE_ONE_RMS_KG);
+
+  const today = programToday(page, '5/3/1');
+  const start = today.getByRole('button', { name: 'Start: 5/3/1 — C1 W1 Day 1', exact: true });
+  await expect(thisWeek(page)).toBeVisible();
+  await expectAboveTabBar(page, start);
+  expect((await start.boundingBox())!.height).toBeLessThanOrEqual(ONE_LINE_BIG_BUTTON_PX);
+
+  await dayPicker(today).getByRole('radio', { name: 'C1 W1 Day 3', exact: true }).click();
+  await today.getByRole('button', { name: 'Start: 5/3/1 — C1 W1 Day 3', exact: true }).click();
+  await expect(page.getByText('5/3/1 — C1 W1 Day 3', { exact: true })).toBeVisible();
 });
 
 test('your gym grows with your total level, says so once, and hangs your records as trophies', async ({ page }) => {
