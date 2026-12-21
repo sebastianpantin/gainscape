@@ -24,6 +24,7 @@ const bench: LiftExercise = {
   loadType: 'external',
 };
 const curl: LiftExercise = { ...bench, id: 'curl', name: 'Curl' };
+const pullUp: LiftExercise = { ...bench, id: 'pull-up', name: 'Pull-up', loadType: 'bodyweight_plus' };
 const run: CardioExercise = {
   ...exerciseBase,
   id: 'run',
@@ -83,13 +84,14 @@ function input(changes: Partial<ShareCardInput> = {}): ShareCardInput {
     },
     localDate: '2026-12-21',
     skills: SKILLS,
-    exercises: [bench, curl, run],
+    exercises: [bench, curl, pullUp, run],
     drops: [],
     items: ITEMS,
     unit: 'kg',
     look: { shirt: { fill: 'a', dark: 'b' }, gear: {} },
     pet: null,
     scene: null,
+    bodyweightKg: 80,
     ...changes,
   };
 }
@@ -139,6 +141,11 @@ describe('shareCardModel', () => {
       value: '8RM 66.1 lb',
       previous: 'was 44.1 lb',
     });
+  });
+
+  it('weighs a weighted bodyweight record by body and plates together, not by the plates alone', () => {
+    const prs = [repMax('pull-up', 5, 2.5), repMax('bench', 110, 100)];
+    expect(shareCardModel(withSummary({ prs })).record).toMatchObject({ exercise: 'Barbell Bench Press', others: 1 });
   });
 
   it('prefers the heaviest lift when every record is a first', () => {

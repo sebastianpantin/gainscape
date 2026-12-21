@@ -158,6 +158,7 @@ function sample(summary: Partial<ShareCardInput['summary']>, changes: Partial<Sh
     look: characterLook(gear('grinder', ['belt', 'shoes']), 'blue', levels(20)),
     pet: null,
     scene: gym(12, 12),
+    bodyweightKg: 80,
     ...changes,
   });
 }

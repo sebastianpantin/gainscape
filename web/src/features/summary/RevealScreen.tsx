@@ -1,6 +1,5 @@
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
 import { levelProgress } from '@domain/index.ts';
-import type { DropSummary } from '@domain/types.ts';
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CountUp } from '../../components/CountUp.tsx';
@@ -59,7 +58,6 @@ const TOTAL_COUNT_UP_MS = 900;
 const INTERACTIVE_ELEMENTS = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"]';
 
 const NO_SKILLS: readonly Skill[] = [];
-const NO_DROPS: readonly DropSummary[] = [];
 const NO_ITEMS: readonly CatalogItem[] = [];
 
 function loadedAfterMount<Loaded>(query: UseQueryResult<CacheFirstLoad<Loaded>>): Loaded | null {
@@ -477,7 +475,7 @@ export function RevealScreen({ userId }: RevealScreenProps) {
         lootWaiting={drops.length > 0 && !lootShown}
         userId={userId}
         summary={summary}
-        drops={lootShown ? drops : NO_DROPS}
+        drops={drops}
         items={Array.isArray(items) ? items : NO_ITEMS}
         skills={skills}
         exercises={exercises}

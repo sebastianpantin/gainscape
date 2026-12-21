@@ -27,7 +27,7 @@ The post-workout reveal at `/reveal`: XP per skill, level-ups, gear and challeng
 - Share card:
   - It carries only the date, duration, total XP, level ups, best record, rarest drop, character, pet and gym. Never add a name, handle, note, bodyweight or effort: the picture leaves the app.
   - The PNG is ready before the tap, because Safari allows `navigator.share` only inside the tap: never put an `await` before `sharePicture`. It is drawn once the reveal settles and again when the loot is shown; a refetch keeps the drawn picture, so coming back from the share sheet does not disable the button.
-  - Loot stays off the picture until the chest has been opened, or the preview would spoil it.
+  - Loot stays off the picture until the chest has been opened, or the preview would spoil it. That includes a new pet beside the character: the server already holds it, and the newest pet is the companion.
   - The preview is the canvas itself: the Pages CSP (`img-src 'self' data:`) blocks a `blob:` image.
   - `share-card-canvas.ts` and the layout load through a dynamic import, after the reveal settles; keep them out of static imports.
   - Text sizes are multiples of 8 because Silkscreen draws on an eighth of an em; other sizes blur. Sprites scale by whole numbers, and the gym grows when there is less to list. Colours are token names read from the page's CSS. Judge changes in the `/design` gallery (`../design/share-card-samples.ts`).

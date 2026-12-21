@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Exercise } from '../../lib/exercises/catalog-rules.ts';
 import type { SessionDetail } from '../../lib/history/history-rules.ts';
 import { itemCatalogQuery, skillsQuery, standingQuery } from '../../lib/query/queries.ts';
@@ -13,23 +13,20 @@ interface PastShareCardProps {
 }
 
 function PastSharePanel({ userId, session, exercises }: PastShareCardProps) {
-  const heading = useRef<HTMLHeadingElement>(null);
   const skills = useQuery(skillsQuery);
   const standing = useQuery(standingQuery(userId));
   const items = useQuery(itemCatalogQuery(userId));
   const [lootWaiting] = useState(() => finishOutcomeCovers(userId, session.id) && hasUnopenedFinishLoot(userId));
   const { summary, startedAt, endedAt } = session;
 
-  useEffect(() => heading.current?.focus(), []);
-
   return (
     <ShareCardPanel
       settled={!skills.isLoading && !standing.isLoading && !items.isLoading}
       lootWaiting={lootWaiting}
-      headingRef={heading}
+      focusOnOpen
       userId={userId}
       summary={{ xpBySkill: summary.xpBySkill, levelUps: summary.levelUps, prs: summary.prs, startedAt, endedAt }}
-      drops={lootWaiting ? [] : (summary.drops ?? [])}
+      drops={summary.drops ?? []}
       items={items.data?.loaded.items ?? []}
       skills={skills.data ?? []}
       exercises={exercises}

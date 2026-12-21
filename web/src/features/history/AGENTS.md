@@ -33,7 +33,7 @@ Past workouts in the Collection tab: a paged session list (`/collection/history`
 - Swaps stay within one kind; a hold only swaps for a hold of the same measure. Swapping bouts onto an activity without distance tracking clears their distances. A row with `durationS` is a bout; a row with a weight and no reps or counted work is a hold.
 - Warm-up rows are muted (`warmup` class) in both the read-only list and the edit rows, and always keep a non-colour cue: the ` · warm-up` text in the read-only list and the pressed `Warm-up set N` toggle (visible text `Warm-up`) when editing.
 - Removing a set that is saved on the server asks first in a `ConfirmDialog` (`removingSetAsksFirst`); a set added in this edit goes at once; Undo my changes restores it, its toast's Undo the edits.
-- `Share this workout` (`../summary/PastShareCard.tsx`) draws the same picture as the reveal from the stored summary, with today's character and gym. It hides while there are unsaved changes, because the summary would no longer match them.
+- `Share this workout` (`../summary/PastShareCard.tsx`) draws the same picture as the reveal from the stored summary, with today's character and gym. It hides while there are unsaved changes, and after a save until the workout has reloaded, because the summary would not match the sets.
 - An edit never changes the session length or RPE.
 - Handle failures through `failureAction` and `failureText`, not ad hoc branches. New set ids come from `withNewSetIds`.
 

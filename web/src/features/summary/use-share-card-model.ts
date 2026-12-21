@@ -19,12 +19,14 @@ import { useCompanionPet } from '../workout/use-companion-pet.ts';
 import { useGymScene, useRecordDates } from '../workout/use-gym-scene.ts';
 import { type ShareCardInput, type ShareCardModel, shareCardModel } from './share-card-rules.ts';
 
+const NO_DROPS: readonly DropSummary[] = [];
 const FALLBACK_BADGE_COLOR: BadgeColor = 'gold';
 
 export interface ShareCardFacts {
   userId: string;
   summary: ShareCardInput['summary'];
   drops: readonly DropSummary[];
+  lootWaiting: boolean;
   items: readonly CatalogItem[];
   skills: readonly Skill[];
   exercises: readonly Exercise[];
@@ -37,7 +39,7 @@ function dateOr(iso: string | undefined, fallback: Date): Date {
 }
 
 export function useShareCardModel(
-  { userId, summary, drops, items, skills, exercises, standing }: ShareCardFacts,
+  { userId, summary, drops, lootWaiting, items, skills, exercises, standing }: ShareCardFacts,
   settled: boolean,
 ): { model: ShareCardModel | null; localDate: string } {
   const [openedAt] = useState(() => new Date());
@@ -49,7 +51,7 @@ export function useShareCardModel(
   const pets = useQuery(ownedPetsQuery(userId));
   const questPoints = useQuery(questPointsQuery(userId));
   const weeklyGoal = useQuery(weeklyGoalQuery);
-  const pet = useCompanionPet(userId);
+  const pet = useCompanionPet(userId, lootWaiting ? drops : NO_DROPS);
   const recordDates = useRecordDates(userId);
   const skillLevels = standing && skillLevelsByKey(standing.skills);
   const scene = useGymScene(
@@ -74,7 +76,7 @@ export function useShareCardModel(
         localDate,
         skills,
         exercises,
-        drops,
+        drops: lootWaiting ? NO_DROPS : drops,
         items,
         unit: unitPref,
         look: characterLook(
@@ -84,6 +86,7 @@ export function useShareCardModel(
         ),
         pet,
         scene,
+        bodyweightKg: profile.data?.loaded.bodyweightKg ?? null,
       }),
     );
     if (next !== shown) setShown(next);

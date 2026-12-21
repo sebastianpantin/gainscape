@@ -12,6 +12,7 @@ import {
   fanfareFor,
   firstPickedItemId,
   groupItems,
+  heldBefore,
   type HeldItem,
   itemNameLookup,
   kindLabel,
@@ -255,6 +256,19 @@ describe('fanfareFor', () => {
   it('stays quiet for common and uncommon finds', () => {
     expect(fanfareFor(['common', 'uncommon'])).toBeNull();
     expect(fanfareFor([])).toBeNull();
+  });
+});
+
+describe('heldBefore', () => {
+  const dropped = (key: string, quantity: number) => ({ itemId: `id-${key}`, quantity });
+
+  it('takes a drop back out, so a pet still in the chest is not held yet', () => {
+    expect([...heldBefore(held({ pup: 1, crab: 1 }), [dropped('crab', 1)]).keys()]).toEqual(['id-pup']);
+  });
+
+  it('keeps an item that was already held, and counts drops of the same item together', () => {
+    expect(heldBefore(held({ scraps: 5 }), [dropped('scraps', 2)]).has('id-scraps')).toBe(true);
+    expect(heldBefore(held({ scraps: 5 }), [dropped('scraps', 2), dropped('scraps', 3)]).has('id-scraps')).toBe(false);
   });
 });
 
