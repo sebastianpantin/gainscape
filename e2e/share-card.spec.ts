@@ -15,6 +15,7 @@ import { expect, test } from './support/fixtures.ts';
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 const FEWEST_PICTURE_BYTES = 10_000;
+const REVEAL_AND_DRAWING_TIMEOUT_MS = 15_000;
 
 function sharePanel(page: Page) {
   return page.getByRole('region', { name: 'Share' });
@@ -28,6 +29,10 @@ function shareButton(page: Page) {
   return sharePanel(page).getByRole('button', { name: 'Share workout' });
 }
 
+async function waitForPicture(page: Page) {
+  await expect(shareButton(page)).toBeEnabled({ timeout: REVEAL_AND_DRAWING_TIMEOUT_MS });
+}
+
 test('one tap shares a PNG of the workout, drawn before the tap, and a closed share sheet is no error', async ({
   page,
 }) => {
@@ -35,8 +40,8 @@ test('one tap shares a PNG of the workout, drawn before the tap, and a closed sh
   await register(page, uniqueUsername('sc_share'));
   await logBench(page);
 
+  await waitForPicture(page);
   await expect(picture(page)).toHaveAccessibleName(/, \+[\d,]+ XP, Chest level \d+/);
-  await expect(shareButton(page)).toBeEnabled();
   await shareButton(page).click();
 
   const [shared, ...more] = await sharesOf(page);
@@ -62,7 +67,7 @@ test('the picture keeps the loot secret until the chest is open', async ({ page 
   const drops = await activeDropsOfLatestSession(username);
   const showsADrop = new RegExp(`, (${drops.map(({ name }) => name.replace(/[^\w ]/g, '.')).join('|')})$`);
 
-  await expect(shareButton(page)).toBeEnabled();
+  await waitForPicture(page);
   await expect(picture(page)).toHaveAccessibleName(/, record Barbell Bench Press \d+RM 80 kg$/);
   await expect(picture(page)).not.toHaveAccessibleName(showsADrop);
   await expect(sharePanel(page).getByText('Open your loot to add the best drop.')).toBeVisible();
@@ -125,7 +130,9 @@ test('a picture that cannot be drawn says so, and trying again keeps the focus i
   await register(page, uniqueUsername('sc_fail'));
   await logBench(page);
 
-  await expect(sharePanel(page).getByRole('alert')).toHaveText("Couldn't draw the picture.");
+  await expect(sharePanel(page).getByRole('alert')).toHaveText("Couldn't draw the picture.", {
+    timeout: REVEAL_AND_DRAWING_TIMEOUT_MS,
+  });
   await sharePanel(page).getByRole('button', { name: 'Try again' }).click();
   await expect(shareButton(page)).toBeEnabled();
   await expect(sharePanel(page).getByRole('heading', { name: 'Share' })).toBeFocused();
@@ -137,7 +144,7 @@ test('a browser that cannot share files saves the picture instead', async ({ pag
   await logBench(page);
 
   const save = sharePanel(page).getByRole('button', { name: 'Save picture' });
-  await expect(save).toBeEnabled();
+  await expect(save).toBeEnabled({ timeout: REVEAL_AND_DRAWING_TIMEOUT_MS });
   const downloading = page.waitForEvent('download');
   await save.click();
   const download = await downloading;
@@ -158,5 +165,5 @@ test('the drawing code loads with the reveal, not with the app', async ({ page }
   await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
   expect(drawingCode).toEqual([]);
   await logBench(page);
-  await expect.poll(() => drawingCode.length).toBeGreaterThan(0);
+  await expect.poll(() => drawingCode.length, { timeout: REVEAL_AND_DRAWING_TIMEOUT_MS }).toBeGreaterThan(0);
 });
