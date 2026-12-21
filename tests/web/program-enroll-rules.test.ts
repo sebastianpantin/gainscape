@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type OptionValue, type ProgramDefinition, type WeightUnit } from '@domain/index.ts';
+import { type LastLoggedWeights, type OptionValue, type ProgramDefinition, type WeightUnit } from '@domain/index.ts';
 import { validateEnrollment } from '@domain/program-validate.ts';
 import {
   type BindableExercise,
@@ -19,6 +19,7 @@ import {
   templateListEntries,
   templateScheduleText,
   withOption,
+  withStartingWeights,
   withUnit,
 } from '../../web/src/lib/programs/program-enroll-rules.ts';
 import {
@@ -504,7 +505,7 @@ describe('initial enroll form', () => {
   it('starts every input lift on its first declared kind with an empty value', () => {
     const form = initialEnrollForm(FIVE_THREE_ONE, 'kg', CATALOG);
     expect(form.inputKinds).toEqual({ squat: 'oneRm', bench: 'oneRm', deadlift: 'oneRm', press: 'oneRm' });
-    expect(form.inputValues).toEqual({ squat: '', bench: '', deadlift: '', press: '' });
+    expect(form.inputValues).toEqual({});
   });
 
   it('starts with the default bindings', () => {
@@ -871,18 +872,90 @@ describe('problems next to the field they belong to', () => {
 });
 
 describe('starting weight hint', () => {
-  it('suggests the empty bar in the form unit when the program asks for working weights: 20 kg', () => {
-    const form = initialEnrollForm(GZCLP, 'kg', CATALOG);
-    expect(startingWeightHint(inputFields(GZCLP, form), form)).toBe('New to a lift? Start with the empty bar: 20 kg.');
+  function hintFor(definition: ProgramDefinition, unit: WeightUnit, lastLogged: LastLoggedWeights | undefined) {
+    return startingWeightHint(definition, initialEnrollForm(definition, unit, CATALOG), lastLogged);
+  }
+
+  it('names the empty bar in the form unit when the program asks for working weights', () => {
+    expect(hintFor(STRONGLIFTS_5X5, 'kg', {})).toBe('New to a lift? Start with the empty bar: 20 kg.');
+    expect(hintFor(STRONGLIFTS_5X5, 'lb', {})).toBe('New to a lift? Start with the empty bar: 45 lb.');
+    expect(hintFor(STRONGLIFTS_5X5, 'kg', undefined)).toBe('New to a lift? Start with the empty bar: 20 kg.');
   });
 
-  it('follows the bar weight typed in pounds: 45 lb', () => {
-    const form = initialEnrollForm(GZCLP, 'lb', CATALOG);
-    expect(startingWeightHint(inputFields(GZCLP, form), form)).toBe('New to a lift? Start with the empty bar: 45 lb.');
+  it('says where the filled-in weights come from when some lifts have history', () => {
+    expect(hintFor(STRONGLIFTS_5X5, 'kg', { 'id-back_squat': 100 })).toBe(
+      'Lifts you have logged start at your last weight. New to a lift? Start with the empty bar: 20 kg.',
+    );
+  });
+
+  it('gives a lift without a barbell a light weight of its own', () => {
+    expect(hintFor(GZCLP, 'kg', {})).toBe(
+      'New to a lift? Start with the empty bar: 20 kg. Without a bar, start light: 10 kg.',
+    );
   });
 
   it('gives no bar hint for a max the lifter has to know, such as a Madcow 5RM', () => {
-    const form = madcowForm('kg');
-    expect(startingWeightHint(inputFields(MADCOW_5X5, form), form)).toBeNull();
+    expect(hintFor(MADCOW_5X5, 'kg', {})).toBeNull();
+  });
+});
+
+describe('filled-in starting weights', () => {
+  function filledIn(definition: ProgramDefinition, form: EnrollForm, lastLogged: LastLoggedWeights | undefined) {
+    return withStartingWeights(definition, form, lastLogged).inputValues;
+  }
+
+  it('starts every lift with no history at the empty bar: 20 kg or 45 lb', () => {
+    const lifts = ['squat', 'bench', 'row', 'press', 'deadlift'];
+    for (const [unit, bar] of [
+      ['kg', '20'],
+      ['lb', '45'],
+    ] as const)
+      expect(filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, unit, CATALOG), {})).toEqual(
+        Object.fromEntries(lifts.map((lift) => [lift, bar])),
+      );
+  });
+
+  it('starts a lift with history at its last logged weight, in the form unit', () => {
+    const lastLogged = { 'id-back_squat': 100 };
+    expect(filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG), lastLogged)).toMatchObject({
+      squat: '100',
+      bench: '20',
+    });
+    expect(filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, 'lb', CATALOG), lastLogged)).toMatchObject({
+      squat: '220.5',
+      bench: '45',
+    });
+  });
+
+  it('starts a lift without a barbell light: 10 kg or 20 lb', () => {
+    expect(filledIn(GZCLP, initialEnrollForm(GZCLP, 'kg', CATALOG), {})['pulldown-t3']).toBe('10');
+    expect(filledIn(GZCLP, initialEnrollForm(GZCLP, 'lb', CATALOG), {})['pulldown-t3']).toBe('20');
+  });
+
+  it('keeps what the lifter typed or cleared', () => {
+    const form = initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG);
+    const typed = { ...form, inputValues: { squat: '60', bench: '' } };
+    expect(filledIn(STRONGLIFTS_5X5, typed, { 'id-back_squat': 100 })).toMatchObject({
+      squat: '60',
+      bench: '',
+      row: '20',
+    });
+  });
+
+  it('follows the bar weight, and the usual bar while the typed one is unusable', () => {
+    const form = initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG);
+    const withBar = (barWeight: string) => ({ ...form, roundingText: { increment: '2.5', barWeight } });
+    expect(filledIn(STRONGLIFTS_5X5, withBar('15'), {}).squat).toBe('15');
+    expect(filledIn(STRONGLIFTS_5X5, withBar(''), {}).squat).toBe('20');
+  });
+
+  it('fills in nothing until the history is known, and never a max', () => {
+    expect(filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG), undefined)).toEqual({});
+    expect(filledIn(MADCOW_5X5, initialEnrollForm(MADCOW_5X5, 'kg', CATALOG), { 'id-back_squat': 100 })).toEqual({});
+  });
+
+  it('makes the untouched form of a program that asks for working weights ready to start', () => {
+    const form = withStartingWeights(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG), {});
+    expect(enrollFieldProblems(STRONGLIFTS_5X5, form)).toEqual([]);
   });
 });

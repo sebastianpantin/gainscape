@@ -1,5 +1,5 @@
-import { type ProgramDefinition, type RoundingMode } from '@domain/index.ts';
-import { useQuery } from '@tanstack/react-query';
+import { type LastLoggedWeights, type ProgramDefinition, type RoundingMode } from '@domain/index.ts';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -15,9 +15,9 @@ import { PROGRAM_OFFLINE_TEXT, programErrorText } from '../../lib/programs/progr
 import { inputHelpKeys } from '../../lib/ui/term-help-rules.ts';
 import { useIsOffline } from '../../lib/platform/use-online.ts';
 import { usePreferences } from '../../lib/profile/preferences.ts';
-import { UNIT_OPTIONS } from '../../lib/profile/profile.ts';
+import { UNIT_OPTIONS, type UnitPref } from '../../lib/profile/profile.ts';
 import { enroll as enrollIn, type EnrollChoices, savedEnrollment } from '../../lib/programs/enrollment.ts';
-import { enrollChoicesQuery } from '../../lib/query/queries.ts';
+import { enrollChoicesQuery, lastLoggedWeightsQuery } from '../../lib/query/queries.ts';
 import { type LoadedState, loadedState } from '../../lib/query/query-state-rules.ts';
 import {
   barWeightLabel,
@@ -39,17 +39,25 @@ import {
   replacedProgramName,
   roundingIncrementLabel,
   roundingTextOf,
+  startingWeightExerciseIds,
   startingWeightHint,
   templateEntry,
   type TemplateListEntry,
   withOption,
+  withStartingWeights,
   withUnit,
 } from '../../lib/programs/program-enroll-rules.ts';
-import { carriedFollowOf, carriedInputs } from '../../lib/programs/program-follow-rules.ts';
+import { type CarriedFollow, carriedFollowOf, carriedInputs } from '../../lib/programs/program-follow-rules.ts';
 import { DecimalInput } from '../../components/DecimalInput.tsx';
 
 interface ProgramEnrollScreenProps {
   userId: string;
+}
+
+interface ReadyProgram {
+  definition: ProgramDefinition;
+  name: string;
+  exercises: BindableExercise[];
 }
 
 type Loaded =
@@ -57,7 +65,7 @@ type Loaded =
   | { status: 'failed'; problem: string }
   | { status: 'missing' }
   | { status: 'blocked'; name: string; message: string }
-  | { status: 'ready'; definition: ProgramDefinition; name: string; exercises: BindableExercise[] };
+  | ({ status: 'ready' } & ReadyProgram);
 
 const ROUNDING_MODES: { value: RoundingMode; label: string }[] = [
   { value: 'nearest', label: 'Nearest' },
@@ -65,6 +73,7 @@ const ROUNDING_MODES: { value: RoundingMode; label: string }[] = [
 ];
 
 const NOT_TRACKED = '';
+const NO_HISTORY: LastLoggedWeights = {};
 
 function describedBy(...ids: (string | false | undefined)[]): string | undefined {
   const present = ids.filter((id) => typeof id === 'string');
@@ -86,14 +95,66 @@ function loadedChoices(choices: LoadedState<EnrollChoices>, key: string | undefi
   return loadedEntry(key === undefined ? undefined : templateEntry(templates, key), bindable);
 }
 
+function untouchedForm(
+  definition: ProgramDefinition,
+  unitPref: UnitPref,
+  exercises: readonly BindableExercise[],
+  carried: CarriedFollow | null,
+): EnrollForm {
+  const form = initialEnrollForm(definition, carried?.unit ?? unitPref, exercises);
+  return carried ? { ...form, inputValues: carriedInputs(carried.workingWeights, definition) } : form;
+}
+
+function useStartingHistory(exerciseIds: readonly string[]): LastLoggedWeights | undefined {
+  const { data } = useQuery({ ...lastLoggedWeightsQuery(exerciseIds), placeholderData: keepPreviousData });
+  return exerciseIds.length === 0 ? NO_HISTORY : data;
+}
+
+function EnrollHeading({ name = null }: { name?: string | null }) {
+  return (
+    <>
+      <BackLink parent="/programs" />
+      <h1 className="title">{name === null ? 'Follow program' : `Follow ${name}`}</h1>
+    </>
+  );
+}
+
 export function ProgramEnrollScreen({ userId }: ProgramEnrollScreenProps) {
   const { key } = useParams();
+  const choices = useQuery(enrollChoicesQuery(userId));
+  const loaded = loadedChoices(loadedState(choices.data, choices.isFetching ? null : choices.error), key);
+
+  if (loaded.status === 'failed')
+    return <ScreenProblem heading={<EnrollHeading />} problem={loaded.problem} onRetry={choices.refetch} />;
+  if (loaded.status === 'loading' || loaded.status === 'missing')
+    return (
+      <main className="screen stack">
+        <EnrollHeading />
+        {loaded.status === 'loading' && <ListSkeleton />}
+        {loaded.status === 'missing' && <p className="problem">This program doesn't exist.</p>}
+      </main>
+    );
+  if (loaded.status === 'blocked')
+    return (
+      <main className="screen stack">
+        <EnrollHeading name={loaded.name} />
+        <p className="panel muted">{loaded.message}</p>
+      </main>
+    );
+  return <EnrollFormScreen userId={userId} program={loaded} templates={choices.data?.templates ?? []} />;
+}
+
+interface EnrollFormScreenProps {
+  userId: string;
+  program: ReadyProgram;
+  templates: EnrollChoices['templates'];
+}
+
+function EnrollFormScreen({ userId, program: { definition, name, exercises }, templates }: EnrollFormScreenProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [carried] = useState(() => carriedFollowOf(location.state));
   const { unitPref } = usePreferences();
-  const choices = useQuery(enrollChoicesQuery(userId));
-  const loaded = loadedChoices(loadedState(choices.data, choices.isFetching ? null : choices.error), key);
   const [editedForm, setEditedForm] = useState<EnrollForm | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [fieldProblems, setFieldProblems] = useState<EnrollFieldProblem[]>([]);
@@ -102,44 +163,12 @@ export function ProgramEnrollScreen({ userId }: ProgramEnrollScreenProps) {
   const offline = useIsOffline();
   const [confirmingReplace, setConfirmingReplace] = useState<EnrollProgramPayload | null>(null);
   const [enrolledRow] = useState(() => savedEnrollment(userId).enrollment);
-
-  const heading = (name: string | null) => (
-    <>
-      <BackLink parent="/programs" />
-      <h1 className="title">{name === null ? 'Follow program' : `Follow ${name}`}</h1>
-    </>
-  );
-
-  if (loaded.status === 'failed')
-    return <ScreenProblem heading={heading(null)} problem={loaded.problem} onRetry={choices.refetch} />;
-  if (loaded.status === 'loading' || loaded.status === 'missing')
-    return (
-      <main className="screen stack">
-        {heading(null)}
-        {loaded.status === 'loading' && <ListSkeleton />}
-        {loaded.status === 'missing' && <p className="problem">This program doesn't exist.</p>}
-      </main>
-    );
-
-  if (loaded.status === 'blocked')
-    return (
-      <main className="screen stack">
-        {heading(loaded.name)}
-        <p className="panel muted">{loaded.message}</p>
-      </main>
-    );
-
-  const { definition, name, exercises } = loaded;
-  const initialForm = carried
-    ? {
-        ...initialEnrollForm(definition, carried.unit, exercises),
-        inputValues: carriedInputs(carried.workingWeights, definition),
-      }
-    : initialEnrollForm(definition, unitPref, exercises);
-  const form = editedForm ?? initialForm;
+  const typedForm = editedForm ?? untouchedForm(definition, unitPref, exercises, carried);
+  const lastLogged = useStartingHistory(startingWeightExerciseIds(definition, typedForm));
+  const form = withStartingWeights(definition, typedForm, lastLogged);
   const change = (changes: Partial<EnrollForm>) => {
     setFieldProblems([]);
-    setEditedForm({ ...form, ...changes });
+    setEditedForm({ ...typedForm, ...changes });
   };
   const fieldId = (field: string) => `${idPrefix}-${field}`;
   const problemId = (field: string) => `${idPrefix}-${field}-problem`;
@@ -151,9 +180,9 @@ export function ProgramEnrollScreen({ userId }: ProgramEnrollScreenProps) {
   });
   const roundingText = roundingTextOf(form);
   const fields = inputFields(definition, form);
-  const weightHint = startingWeightHint(fields, form);
+  const weightHint = startingWeightHint(definition, form, lastLogged);
   const weightHintId = `${idPrefix}-weight-hint`;
-  const replacing = replacedProgramName(choices.data?.templates ?? [], enrolledRow);
+  const replacing = replacedProgramName(templates, enrolledRow);
   const selectLifts = bindingSelectLifts(definition);
 
   const enroll = async (payload: EnrollProgramPayload) => {
@@ -188,14 +217,14 @@ export function ProgramEnrollScreen({ userId }: ProgramEnrollScreenProps) {
 
   return (
     <main className="screen stack">
-      {heading(name)}
+      <EnrollHeading name={name} />
       <div className="panel stack">
         <span className="field">Unit</span>
         <SegmentedChoice
           label="Unit"
           options={UNIT_OPTIONS}
           current={form.unit}
-          onPick={(unit) => setEditedForm(withUnit(form, unit, definition))}
+          onPick={(unit) => setEditedForm(withUnit(typedForm, unit, definition))}
         />
       </div>
       <section className="panel stack" aria-label="Starting weights">
@@ -227,7 +256,7 @@ export function ProgramEnrollScreen({ userId }: ProgramEnrollScreenProps) {
                   {...fieldA11y(key, hinted ? weightHintId : undefined)}
                   value={form.inputValues[field.lift] ?? ''}
                   onChange={(event) =>
-                    change({ inputValues: { ...form.inputValues, [field.lift]: event.target.value } })
+                    change({ inputValues: { ...typedForm.inputValues, [field.lift]: event.target.value } })
                   }
                 />
               </label>
@@ -257,7 +286,7 @@ export function ProgramEnrollScreen({ userId }: ProgramEnrollScreenProps) {
                   stacked={control.choices.length > 3}
                   onPick={(value) => {
                     setFieldProblems([]);
-                    setEditedForm(withOption(definition, form, control.key, value, exercises));
+                    setEditedForm(withOption(definition, typedForm, control.key, value, exercises));
                   }}
                 />
                 <FieldProblem

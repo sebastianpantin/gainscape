@@ -3,6 +3,7 @@ import {
   DEFAULT_ROUNDING,
   evaluateNumber,
   type InputKind,
+  type LastLoggedWeights,
   MAX_REFERENCE_VALUE,
   type OptionDecl,
   type OptionValue,
@@ -17,7 +18,7 @@ import { formatCount } from '../format.ts';
 import { capitalized } from '../names.ts';
 import { type Parsed } from '../parsed.ts';
 import { columnsOf } from '../rows.ts';
-import { parsedDecimal } from '../units.ts';
+import { parsedDecimal, shownWeight } from '../units.ts';
 
 export const UPDATE_APP_TEXT = 'Update the app to use this program';
 
@@ -292,7 +293,7 @@ export function initialEnrollForm(
   return {
     unit,
     inputKinds: Object.fromEntries(lifts.map(({ lift, kinds }) => [lift, kinds[0]])),
-    inputValues: Object.fromEntries(lifts.map(({ lift }) => [lift, ''])),
+    inputValues: {},
     options: optionDefaults(definition),
     bindings: defaultBindings(definition, exercises),
     rounding: { ...DEFAULT_ROUNDING[unit] },
@@ -501,9 +502,73 @@ export function enrollFieldProblems(definition: ProgramDefinition, form: EnrollF
   return fieldProblemsOf(definition, form, parsedEnrollFields(definition, form));
 }
 
-export function startingWeightHint(fields: readonly InputField[], form: EnrollForm): string | null {
-  if (!fields.some((field) => field.kind === 'workingWeight')) return null;
-  return `New to a lift? Start with the empty bar: ${roundingTextOf(form).barWeight} ${form.unit}.`;
+const LIGHT_START: Readonly<Record<WeightUnit, number>> = { kg: 10, lb: 20 };
+
+interface StartingWeight {
+  lift: string;
+  source: 'logged' | 'bar' | 'light';
+  text: string;
+}
+
+function usableBarWeight(form: EnrollForm): string {
+  const { barWeight } = roundingOf(form);
+  return String(barWeight.kind === 'ok' ? barWeight.value : DEFAULT_ROUNDING[form.unit].barWeight);
+}
+
+function startingWeightOf(
+  definition: ProgramDefinition,
+  form: EnrollForm,
+  lastLogged: LastLoggedWeights,
+  lift: string,
+): StartingWeight {
+  const loggedKg = lastLogged[form.bindings[lift] ?? ''];
+  if (loggedKg !== undefined && loggedKg > 0)
+    return { lift, source: 'logged', text: String(shownWeight(loggedKg, form.unit)) };
+  const barbell = definition.lifts.find((candidate) => candidate.key === lift)?.barbell !== false;
+  return barbell
+    ? { lift, source: 'bar', text: usableBarWeight(form) }
+    : { lift, source: 'light', text: String(LIGHT_START[form.unit]) };
+}
+
+function startingWeights(
+  definition: ProgramDefinition,
+  form: EnrollForm,
+  lastLogged: LastLoggedWeights,
+): StartingWeight[] {
+  return workingWeightLifts(definition, form).map((lift) => startingWeightOf(definition, form, lastLogged, lift));
+}
+
+function workingWeightLifts(definition: ProgramDefinition, form: EnrollForm): string[] {
+  return inputFields(definition, form).flatMap((field) => (field.kind === 'workingWeight' ? [field.lift] : []));
+}
+
+export function startingWeightExerciseIds(definition: ProgramDefinition, form: EnrollForm): string[] {
+  const ids = workingWeightLifts(definition, form).flatMap((lift) => form.bindings[lift] ?? []);
+  return [...new Set(ids)].sort();
+}
+
+export function withStartingWeights(
+  definition: ProgramDefinition,
+  form: EnrollForm,
+  lastLogged: LastLoggedWeights | undefined,
+): EnrollForm {
+  if (lastLogged === undefined) return form;
+  const filledIn = startingWeights(definition, form, lastLogged).map(({ lift, text }) => [lift, text]);
+  return { ...form, inputValues: { ...Object.fromEntries(filledIn), ...form.inputValues } };
+}
+
+export function startingWeightHint(
+  definition: ProgramDefinition,
+  form: EnrollForm,
+  lastLogged: LastLoggedWeights = {},
+): string | null {
+  const sources = new Set(startingWeights(definition, form, lastLogged).map(({ source }) => source));
+  const sentences = [
+    sources.has('logged') && 'Lifts you have logged start at your last weight.',
+    sources.has('bar') && `New to a lift? Start with the empty bar: ${usableBarWeight(form)} ${form.unit}.`,
+    sources.has('light') && `Without a bar, start light: ${LIGHT_START[form.unit]} ${form.unit}.`,
+  ].filter((sentence) => sentence !== false);
+  return sentences.length === 0 ? null : sentences.join(' ');
 }
 
 function previewedValue(definition: ProgramDefinition, form: EnrollForm, lift: string, value: number) {
