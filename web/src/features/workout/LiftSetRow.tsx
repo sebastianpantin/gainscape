@@ -61,7 +61,7 @@ export function LiftSetRow({
           : null
       }
       backoff={backoff?.setIndex === setIndex ? backoff : null}
-      last={lastSetForRow(exercise.sets, setIndex, lift.recentSessions.get(exercise.exerciseId)?.[0])}
+      last={lastSetForRow(draft.exercises, exerciseIndex, setIndex, lift.recentSessions.get(exercise.exerciseId)?.[0])}
       doneLabel={doneLabel}
       rowLabel={rowLabel}
       current={lift.currentSetId === set.id}

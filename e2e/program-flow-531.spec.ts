@@ -1,6 +1,6 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './support/fixtures.ts';
-import { readSession, register, uniqueUsername } from './support/app.ts';
+import { readSession, register, setRow, uniqueUsername } from './support/app.ts';
 import { activeEnrollmentIdOf, activeEnrollmentOf, forgetSessionCreateLimits } from './support/db.ts';
 import {
   cycleSummary,
@@ -9,6 +9,7 @@ import {
   followProgram,
   openProgramToday,
   prescribedRows,
+  workoutCards,
 } from './support/program-enrollment.ts';
 import {
   fiveThreeOneBbbCycle,
@@ -22,7 +23,8 @@ import {
 const FIVE_THREE_ONE = '5/3/1';
 const CYCLE_1_TMS_KG = { squat: 90, bench: 72, deadlift: 126, press: 45 } as const;
 const CYCLE_2_TMS_KG = { squat: 95, bench: 74.5, deadlift: 131, press: 47.5 } as const;
-const SESSIONS_PER_CYCLE = 16;
+const SESSIONS_PER_WEEK = 4;
+const SESSIONS_PER_CYCLE = 4 * SESSIONS_PER_WEEK;
 
 interface WeekOneDay {
   day: string;
@@ -91,6 +93,7 @@ interface FollowedFiveThreeOne {
     cycle: number,
     script?: FiveThreeOneCycleScript,
   ): Promise<void>;
+  seedFirstWeek(tmsKg: Readonly<Record<FiveThreeOneLift, number>>): Promise<void>;
 }
 
 async function followFiveThreeOne(page: Page, prefix: string): Promise<FollowedFiveThreeOne> {
@@ -111,6 +114,10 @@ async function followFiveThreeOne(page: Page, prefix: string): Promise<FollowedF
         await forgetSessionCreateLimits(username);
         await seedProgramDays(accessToken, enrollmentId, bindings, clock, fiveThreeOneBbbCycle(tmsKg, cycle, script));
       });
+    },
+    async seedFirstWeek(tmsKg) {
+      const week = fiveThreeOneBbbCycle(tmsKg, 1).slice(0, SESSIONS_PER_WEEK);
+      await seedProgramDays(accessToken, enrollmentId, bindings, clock, week);
     },
   };
 }
@@ -198,4 +205,17 @@ test('5/3/1 BBB with a 4-rep C1 W1 squat AMRAP (minimum 5) resets the squat TM t
     },
     C2_W1_DAYS[1],
   ]);
+});
+
+test('5/3/1 BBB compares supplemental sets with last week’s supplemental sets, not its main sets', async ({ page }) => {
+  const program = await followFiveThreeOne(page, 'pf_531s');
+  await program.seedFirstWeek(CYCLE_1_TMS_KG);
+  const today = await openProgramToday(page, FIVE_THREE_ONE);
+  await today.getByRole('button', { name: `Start: ${FIVE_THREE_ONE} — C1 W2 Day 1`, exact: true }).click();
+
+  const squat = workoutCards(page, 'Back Squat');
+  await expect(setRow(squat.first(), 1)).toContainText('Last 57.5×5');
+  await expect(setRow(squat.last(), 1)).toContainText('Last 45×10');
+  await expect(setRow(squat.last(), 5)).toContainText('Last 45×10');
+  await expect(page.getByText(/Check the reps\?/)).toHaveCount(0);
 });

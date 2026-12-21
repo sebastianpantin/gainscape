@@ -11,6 +11,12 @@ import {
 const working = { isWarmup: false };
 const warmup = { isWarmup: true };
 
+type Row = typeof working;
+
+function card(exerciseId: string, sets: readonly Row[], inSecondDay = false) {
+  return { exerciseId, sets, inSecondDay };
+}
+
 describe('lastSetForRow', () => {
   const lastSession = [
     { weightKg: 60, reps: 5 },
@@ -19,7 +25,7 @@ describe('lastSetForRow', () => {
 
   it('pairs each working set with the working set in the same place last session', () => {
     const rows = [working, working, working];
-    expect(rows.map((_, index) => lastSetForRow(rows, index, lastSession))).toEqual([
+    expect(rows.map((_, index) => lastSetForRow([card('bench', rows)], 0, index, lastSession))).toEqual([
       { weightKg: 60, reps: 5 },
       { weightKg: 65, reps: 5 },
       null,
@@ -28,7 +34,7 @@ describe('lastSetForRow', () => {
 
   it('skips warm-ups on both counts, since last session lists working sets only', () => {
     const rows = [warmup, warmup, working, working];
-    expect(rows.map((_, index) => lastSetForRow(rows, index, lastSession))).toEqual([
+    expect(rows.map((_, index) => lastSetForRow([card('bench', rows)], 0, index, lastSession))).toEqual([
       null,
       null,
       { weightKg: 60, reps: 5 },
@@ -36,9 +42,21 @@ describe('lastSetForRow', () => {
     ]);
   });
 
+  it('carries on after the working sets of an earlier card of the same lift', () => {
+    const cards = [card('bench', [warmup, working, working]), card('squat', [working]), card('bench', [working])];
+    const mainThenSupplemental = [...lastSession, { weightKg: 37.5, reps: 10 }];
+    expect(lastSetForRow(cards, 2, 0, mainThenSupplemental)).toEqual({ weightKg: 37.5, reps: 10 });
+    expect(lastSetForRow(cards, 1, 0, [{ weightKg: 100, reps: 5 }])).toEqual({ weightKg: 100, reps: 5 });
+  });
+
+  it('starts over for the same lift in a second day, which is a session of its own', () => {
+    const cards = [card('bench', [working]), card('bench', [working], true)];
+    expect(lastSetForRow(cards, 1, 0, lastSession)).toEqual({ weightKg: 60, reps: 5 });
+  });
+
   it('has nothing to show without a last session', () => {
-    expect(lastSetForRow([working], 0, undefined)).toBeNull();
-    expect(lastSetForRow([working], 0, [])).toBeNull();
+    expect(lastSetForRow([card('bench', [working])], 0, 0, undefined)).toBeNull();
+    expect(lastSetForRow([card('bench', [working])], 0, 0, [])).toBeNull();
   });
 });
 
@@ -159,6 +177,14 @@ describe('implausibleChangeText', () => {
     expect(implausibleChangeText({ weightKg: 100, reps: 9 }, last, 'external', 'kg')).toBeNull();
     expect(implausibleChangeText({ weightKg: 100, reps: 10 }, { weightKg: 100, reps: 3 }, 'external', 'kg')).toBe(
       'Many more reps than last time (3). Check the reps?',
+    );
+  });
+
+  it('trusts what the program prescribed, but not a change the lifter made to it', () => {
+    const prescription = { ref: 'x', weightKg: 37.5, reps: 10, minReps: null, amrap: false };
+    expect(implausibleChangeText({ weightKg: 37.5, reps: 10, prescription }, last, 'external', 'kg')).toBeNull();
+    expect(implausibleChangeText({ weightKg: 37.5, reps: 100, prescription }, last, 'external', 'kg')).toBe(
+      'Many more reps than last time (5). Check the reps?',
     );
   });
 

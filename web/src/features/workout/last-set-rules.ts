@@ -15,14 +15,37 @@ interface LastSetDelta {
 
 const WEIGHT_DELTA_DECIMALS = 2;
 
+interface CardRows {
+  exerciseId: string;
+  inSecondDay?: boolean;
+  sets: readonly object[];
+}
+
+function isWarmupRow(set: object): boolean {
+  return 'isWarmup' in set && set.isWarmup === true;
+}
+
+function workingRowsIn(sets: readonly object[]): number {
+  return sets.filter((set) => !isWarmupRow(set)).length;
+}
+
 export function lastSetForRow(
-  rows: readonly Pick<DraftSet, 'isWarmup'>[],
+  cards: readonly CardRows[],
+  cardIndex: number,
   rowIndex: number,
   lastSession: readonly LastLoggedSet[] | undefined,
 ): LastLoggedSet | null {
-  if (!lastSession || rows[rowIndex]?.isWarmup !== false) return null;
-  const workingIndex = rows.slice(0, rowIndex).filter((row) => !row.isWarmup).length;
-  return lastSession[workingIndex] ?? null;
+  const card = cards[cardIndex];
+  const row = card?.sets[rowIndex];
+  if (!lastSession || !row || isWarmupRow(row)) return null;
+  const inEarlierCards = cards
+    .slice(0, cardIndex)
+    .filter(
+      (earlier) =>
+        earlier.exerciseId === card.exerciseId && (earlier.inSecondDay ?? false) === (card.inSecondDay ?? false),
+    )
+    .reduce((count, earlier) => count + workingRowsIn(earlier.sets), 0);
+  return lastSession[inEarlierCards + workingRowsIn(card.sets.slice(0, rowIndex))] ?? null;
 }
 
 function countsLoad(set: LastLoggedSet, loadType: LoadType): boolean {
@@ -102,11 +125,12 @@ const IMPLAUSIBLE_REPS_RATIO = 2;
 const IMPLAUSIBLE_EXTRA_REPS = 5;
 
 export function implausibleChangeText(
-  set: Pick<DraftSet, 'weightKg' | 'reps'>,
+  set: Pick<DraftSet, 'weightKg' | 'reps' | 'prescription'>,
   last: LastLoggedSet,
   loadType: LoadType,
   unit: UnitPref,
 ): string | null {
+  if (set.prescription?.weightKg === set.weightKg && set.prescription.reps === set.reps) return null;
   if (countsLoad(last, loadType) && set.weightKg > last.weightKg * IMPLAUSIBLE_WEIGHT_RATIO)
     return `Much heavier than last time (${formatWeight(last.weightKg, unit)}). Check the weight?`;
   if (set.reps >= last.reps * IMPLAUSIBLE_REPS_RATIO && set.reps - last.reps >= IMPLAUSIBLE_EXTRA_REPS)
