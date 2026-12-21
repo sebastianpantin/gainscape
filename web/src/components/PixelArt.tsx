@@ -140,7 +140,7 @@ export function GymScene({ scene, label }: { scene: Scene | null; label: string 
 interface PressSceneProps {
   look: CharacterLook;
   lifting: boolean;
-  clock: Pick<CSSProperties, 'animationDuration' | 'animationDelay'>;
+  clock: Pick<CSSProperties, 'animationDuration' | 'animationDelay' | 'animationIterationCount'>;
   label: string;
 }
 

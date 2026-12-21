@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { EmptyState } from '../../components/EmptyState.tsx';
 import { NumberTextField } from '../../components/NumberTextField.tsx';
 import { BUILD_TIERS, CHARACTER_POSES, type CharacterPose } from '../../components/character-sprites.ts';
-import { CharacterFigure, GymScene } from '../../components/PixelArt.tsx';
+import { CharacterFigure, GymScene, PressScene } from '../../components/PixelArt.tsx';
 import { ProblemWithRetry } from '../../components/ScreenProblem.tsx';
 import { ListSkeleton } from '../../components/ScreenSkeleton.tsx';
 import { SegmentedChoice } from '../../components/SegmentedChoice.tsx';
@@ -132,6 +132,19 @@ function SampleCharacters() {
             pose={pose}
           />,
         ])}
+      </div>
+      <div className="row wrap">
+        {[[], sampleLoadout('titan')].map((slots) => (
+          <figure key={slots.length} className="stack design-character">
+            <PressScene
+              look={characterLook(slots, 'green')}
+              lifting
+              clock={{ animationDuration: '5s', animationIterationCount: 'infinite' }}
+              label={characterLabel(slots, 'lifting')}
+            />
+            <figcaption className="muted tiny">The wait after Finish</figcaption>
+          </figure>
+        ))}
       </div>
     </>
   );
