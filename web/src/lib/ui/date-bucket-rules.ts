@@ -41,12 +41,12 @@ export function weekStartIn(timeZone: string, now: number): string {
   return weekKey(localDateIn(timeZone, now));
 }
 
-export function daysBetween(earlier: string, later: string): number {
-  return Math.round((Date.parse(`${later}T00:00:00Z`) - Date.parse(`${earlier}T00:00:00Z`)) / MS_PER_DAY);
-}
-
 export function dayNumber(localDate: string): number {
   return Date.parse(`${localDate}T00:00:00Z`) / MS_PER_DAY;
+}
+
+export function daysBetween(earlier: string, later: string): number {
+  return dayNumber(later) - dayNumber(earlier);
 }
 
 export function dayFromNumber(day: number): string {
@@ -83,4 +83,16 @@ export function daysInMonth(month: string): number {
 
 export function monthTitle(month: string): string {
   return monthStartUtc(month).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+export function weekTitle(weekStart: string): string {
+  const day = (localDate: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(`${localDate}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
+  const sunday = shiftDays(weekStart, DAYS_IN_WEEK - 1);
+  return `${day(weekStart, { day: 'numeric', month: 'short' })} to ${day(sunday, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+
+export function isCalendarDate(text: string): boolean {
+  const time = Date.parse(`${text}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, ISO_DATE_LENGTH) === text;
 }

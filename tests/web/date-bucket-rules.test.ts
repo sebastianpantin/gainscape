@@ -12,6 +12,7 @@ import {
   shiftWeek,
   weekKey,
   weekStartIn,
+  weekTitle,
 } from '../../web/src/lib/ui/date-bucket-rules.ts';
 
 describe('newestDate', () => {
@@ -140,5 +141,12 @@ describe('dayNumber', () => {
   it('counts whole days and converts back', () => {
     expect(dayNumber('2027-01-01') - dayNumber('2026-12-31')).toBe(1);
     expect(dayFromNumber(dayNumber('2026-12-14'))).toBe('2026-12-14');
+  });
+});
+
+describe('weekTitle', () => {
+  it('spans Monday to Sunday, across a year change too', () => {
+    expect(weekTitle('2026-12-14')).toBe('14 Dec to 20 Dec 2026');
+    expect(weekTitle('2026-12-28')).toBe('28 Dec to 3 Jan 2027');
   });
 });

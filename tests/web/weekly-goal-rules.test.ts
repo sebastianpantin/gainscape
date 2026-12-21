@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeStreakWeeks,
+  finishedGoalWeek,
   goalFromChoice,
   goalSettingHint,
   goalToChoice,
@@ -149,5 +150,29 @@ describe('weekly goal texts', () => {
         nextGoal: { goal: null, startsOn: '2026-10-12' },
       }),
     ).toBe('Your goal turns off on Mon 12 Oct. This week keeps its goal of 3.');
+  });
+});
+
+describe('finishedGoalWeek', () => {
+  const week = (week_start: string, sessions: number, goal: number | null = 3) => ({
+    week_start,
+    goal,
+    sessions,
+    is_current: false,
+  });
+
+  it('counts the streak up to the asked week only', () => {
+    const rows = [week('2026-12-07', 3), week('2026-12-14', 4), week('2026-12-21', 3)];
+    expect(finishedGoalWeek(rows, '2026-12-14')).toEqual({ goal: 3, sessions: 4, met: true, streakWeeks: 2 });
+  });
+
+  it('keeps the streak a missed week ended', () => {
+    const rows = [week('2026-12-07', 3), week('2026-12-14', 1)];
+    expect(finishedGoalWeek(rows, '2026-12-14')).toEqual({ goal: 3, sessions: 1, met: false, streakWeeks: 1 });
+  });
+
+  it('is nothing without a goal that week', () => {
+    expect(finishedGoalWeek([week('2026-12-14', 1, null)], '2026-12-14')).toBeNull();
+    expect(finishedGoalWeek([], '2026-12-14')).toBeNull();
   });
 });

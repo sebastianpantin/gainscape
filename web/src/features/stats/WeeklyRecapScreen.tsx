@@ -12,14 +12,8 @@ import { nearestLevelUp, nearestLevelUpText } from '../../lib/progress/next-leve
 import { exerciseListQuery, profileQuery, standingQuery, weeklyRecapQuery } from '../../lib/query/queries.ts';
 import { loadedState } from '../../lib/query/query-state-rules.ts';
 import { markRecapSeen } from '../../lib/stats/weekly-recap.ts';
-import {
-  recapPath,
-  recapWeekFrom,
-  recapWeekTitle,
-  weeklyRecapView,
-  type WeeklyRecapView,
-} from '../../lib/stats/weekly-recap-rules.ts';
-import { localDateIn, shiftWeek } from '../../lib/ui/date-bucket-rules.ts';
+import { recapPath, recapWeekFrom, weeklyRecapView, type WeeklyRecapView } from '../../lib/stats/weekly-recap-rules.ts';
+import { localDateIn, shiftWeek, weekTitle } from '../../lib/ui/date-bucket-rules.ts';
 import { cacheFirstNotice } from '../../offline/cache-first.ts';
 import { OFFLINE_STATS_NOTICE } from '../../offline/stats-cache.ts';
 import { PeriodCompareTable } from './PeriodCompareTable.tsx';
@@ -121,7 +115,7 @@ function RecapWeek({ userId, week, latestWeek }: { userId: string; week: string;
   return (
     <>
       <p className="muted" role="status">
-        {recapWeekTitle(week)}
+        {weekTitle(week)}
       </p>
       <nav className="row spread" aria-label="Weeks">
         <Link className="button" replace to={recapPath(shiftWeek(week, -1))}>

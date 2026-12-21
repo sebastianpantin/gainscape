@@ -1,4 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { parsedRows } from '../rows.ts';
+
 export const WEEKLY_GOAL_CHOICES = ['off', '1', '2', '3', '4', '5', '6', '7'] as const;
 type WeeklyGoalChoice = (typeof WEEKLY_GOAL_CHOICES)[number];
 
@@ -34,6 +37,10 @@ function metWeeksBefore(rows: readonly WeeklyGoalWeekRow[], end: number): number
   return streak;
 }
 
+function streakAt(rows: readonly WeeklyGoalWeekRow[], index: number): number {
+  return metWeeksBefore(rows, index) + (isMet(rows[index]) ? 1 : 0);
+}
+
 export function weeklyGoalStatus(rows: readonly WeeklyGoalWeekRow[]): WeeklyGoalStatus | null {
   const currentIndex = rows.findIndex((row) => row.is_current);
   if (currentIndex < 0) return null;
@@ -43,29 +50,31 @@ export function weeklyGoalStatus(rows: readonly WeeklyGoalWeekRow[]): WeeklyGoal
     weekStart: current.week_start,
     goal: current.goal,
     sessionsThisWeek: current.sessions,
-    streakWeeks: metWeeksBefore(rows, currentIndex) + (isMet(current) ? 1 : 0),
+    streakWeeks: streakAt(rows, currentIndex),
     nextGoal: pending && pending.goal !== current.goal ? { goal: pending.goal, startsOn: pending.week_start } : null,
   };
 }
 
-export interface FinishedGoalWeek {
-  goal: number;
-  sessions: number;
-  met: boolean;
-  streakWeeks: number;
-}
+export const finishedGoalWeekSchema = z.object({
+  goal: z.number(),
+  sessions: z.number(),
+  met: z.boolean(),
+  streakWeeks: z.number(),
+});
+
+export type FinishedGoalWeek = z.infer<typeof finishedGoalWeekSchema>;
 
 export function finishedGoalWeek(rows: readonly WeeklyGoalWeekRow[], weekStart: string): FinishedGoalWeek | null {
   const index = rows.findIndex((row) => row.week_start === weekStart);
   const row = rows[index];
   if (!row || row.goal === null) return null;
-  const met = isMet(row);
-  return {
-    goal: row.goal,
-    sessions: row.sessions,
-    met,
-    streakWeeks: metWeeksBefore(rows, index) + (met ? 1 : 0),
-  };
+  return { goal: row.goal, sessions: row.sessions, met: isMet(row), streakWeeks: streakAt(rows, index) };
+}
+
+export async function queryWeeklyGoalWeeks(client: SupabaseClient, signal: AbortSignal): Promise<WeeklyGoalWeekRow[]> {
+  const { data, error } = await client.rpc('weekly_goal_weeks').order('week_start').abortSignal(signal);
+  if (error) throw error;
+  return parsedRows(weeklyGoalWeekRowSchema, data);
 }
 
 export function activeStreakWeeks(status: WeeklyGoalStatus | null | undefined): number {

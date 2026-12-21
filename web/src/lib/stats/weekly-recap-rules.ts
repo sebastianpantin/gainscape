@@ -3,27 +3,25 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { dropRank, ITEM_KINDS, ITEM_RARITIES } from '../collection/item-rules.ts';
 import type { Exercise } from '../exercises/catalog-rules.ts';
-import { formatCount, sessionXp } from '../format.ts';
+import { formatCount } from '../format.ts';
 import type { UnitPref } from '../profile/profile-rules.ts';
 import {
+  type FinishedGoalWeek,
   finishedGoalWeek,
+  finishedGoalWeekSchema,
+  queryWeeklyGoalWeeks,
   streakText,
-  type WeeklyGoalWeekRow,
-  weeklyGoalWeekRowSchema,
 } from '../progress/weekly-goal-rules.ts';
 import { numericColumn, parsedRows } from '../rows.ts';
-import { shiftDays, shiftWeek, weekKey } from '../ui/date-bucket-rules.ts';
+import { isCalendarDate, shiftWeek, weekKey } from '../ui/date-bucket-rules.ts';
 import { describeRecord } from '../workout/record-text-rules.ts';
 import { type PeriodCompare, sessionTotals, totalsCompareRows } from './period-compare-rules.ts';
 import { personalRecordSchema } from './pr-timeline-rules.ts';
-import type { TrainingSession } from './training-days-rules.ts';
-
-const DAYS_IN_WEEK = 7;
-const ISO_DATE_LENGTH = 10;
+import { type TrainingSession, trainingSessionOf } from './training-days-rules.ts';
 
 const recapDropSchema = z.object({ name: z.string(), rarity: z.enum(ITEM_RARITIES), kind: z.enum(ITEM_KINDS) });
 
-export type RecapDrop = z.infer<typeof recapDropSchema>;
+type RecapDrop = z.infer<typeof recapDropSchema>;
 
 const weeklyRecapSessionRowSchema = z.object({
   local_date: z.string(),
@@ -40,7 +38,7 @@ export type WeeklyRecapSessionRow = z.infer<typeof weeklyRecapSessionRowSchema>;
 
 export const weeklyRecapSchema = z.object({
   sessions: z.array(weeklyRecapSessionRowSchema),
-  goal_weeks: z.array(weeklyGoalWeekRowSchema),
+  goal: finishedGoalWeekSchema.nullable(),
 });
 
 export type WeeklyRecap = z.infer<typeof weeklyRecapSchema>;
@@ -50,11 +48,6 @@ export function recapPath(week: string): string {
 }
 
 export const LATEST_RECAP_PATH = recapPath('latest');
-
-function isCalendarDate(text: string): boolean {
-  const time = Date.parse(`${text}T00:00:00Z`);
-  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, ISO_DATE_LENGTH) === text;
-}
 
 export function recapWeekFrom(asked: string | undefined, today: string): string {
   const thisWeek = weekKey(today);
@@ -71,13 +64,6 @@ export function recapCardWeek(
   const lastWeek = shiftWeek(weekKey(today), -1);
   if (seenWeek !== null && seenWeek >= lastWeek) return null;
   return trainedDates.some((date) => weekKey(date) === lastWeek) ? lastWeek : null;
-}
-
-export function recapWeekTitle(weekStart: string): string {
-  const day = (localDate: string, options: Intl.DateTimeFormatOptions) =>
-    new Date(`${localDate}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
-  const sunday = shiftDays(weekStart, DAYS_IN_WEEK - 1);
-  return `${day(weekStart, { day: 'numeric', month: 'short' })} to ${day(sunday, { day: 'numeric', month: 'short', year: 'numeric' })}`;
 }
 
 interface SkillXp {
@@ -98,13 +84,7 @@ export interface WeeklyRecapView {
 }
 
 function trainingSession(row: WeeklyRecapSessionRow): TrainingSession {
-  return {
-    localDate: row.local_date,
-    xp: row.history_only ? 0 : sessionXp({ xpBySkill: row.xp_by_skill }),
-    prCount: row.prs.length,
-    dropCount: row.drops.length,
-    volumeKg: Number(row.volume_kg),
-  };
+  return trainingSessionOf({ ...row, pr_count: row.prs.length, drop_count: row.drops.length });
 }
 
 function skillXp(rows: readonly WeeklyRecapSessionRow[], skillNames: ReadonlyMap<string, string>): SkillXp[] {
@@ -180,14 +160,12 @@ function rarestDrop(drops: readonly RecapDrop[]): RecapDrop | null {
   );
 }
 
-function goalText(goalWeeks: readonly WeeklyGoalWeekRow[], weekStart: string): string | null {
-  const week = finishedGoalWeek(goalWeeks, weekStart);
-  if (week === null) return null;
-  const score = `${week.sessions} of ${week.goal}.`;
-  if (week.met) return `Goal met: ${score} ${streakText(week.streakWeeks)}.`;
-  return week.streakWeeks > 0
-    ? `Goal missed: ${score} Your ${week.streakWeeks} week streak ended.`
-    : `Goal missed: ${score}`;
+function goalText(goal: FinishedGoalWeek | null): string | null {
+  if (goal === null) return null;
+  const score = `${goal.sessions} of ${goal.goal}.`;
+  const streak = streakText(goal.streakWeeks);
+  if (goal.met) return `Goal met: ${score} ${streak}.`;
+  return goal.streakWeeks > 0 ? `Goal missed: ${score} Your ${streak} ended.` : `Goal missed: ${score}`;
 }
 
 interface RecapSource {
@@ -212,7 +190,7 @@ export function weeklyRecapView({
   const totals = sessionTotals(rows.map(trainingSession));
   return {
     workoutsText: formatCount(totals.workouts, 'workout'),
-    goalText: goalText(recap.goal_weeks, weekStart),
+    goalText: goalText(recap.goal),
     xp: totals.xp,
     skills: skillXp(rows, skillNames),
     levelUps: levelUpTexts(
@@ -234,14 +212,10 @@ export async function queryWeeklyRecap(
   weekStart: string,
   signal: AbortSignal,
 ): Promise<WeeklyRecap> {
-  const [sessions, goalWeeks] = await Promise.all([
+  const [{ data, error }, goalWeeks] = await Promise.all([
     client.rpc('weekly_recap', { week_start: weekStart }).abortSignal(signal),
-    client.rpc('weekly_goal_weeks').order('week_start').abortSignal(signal),
+    queryWeeklyGoalWeeks(client, signal),
   ]);
-  if (sessions.error) throw sessions.error;
-  if (goalWeeks.error) throw goalWeeks.error;
-  return {
-    sessions: parsedRows(weeklyRecapSessionRowSchema, sessions.data),
-    goal_weeks: parsedRows(weeklyGoalWeekRowSchema, goalWeeks.data),
-  };
+  if (error) throw error;
+  return { sessions: parsedRows(weeklyRecapSessionRowSchema, data), goal: finishedGoalWeek(goalWeeks, weekStart) };
 }

@@ -51,7 +51,7 @@ const SKILL_NAMES = new Map([
 function viewOf(recap: Partial<WeeklyRecap>) {
   return weeklyRecapView({
     weekStart: WEEK,
-    recap: { sessions: [], goal_weeks: [], ...recap },
+    recap: { sessions: [], goal: null, ...recap },
     skillNames: SKILL_NAMES,
     exercisesById: EXERCISES,
     unit: 'kg',
@@ -179,29 +179,16 @@ describe('weeklyRecapView', () => {
     expect(viewOf({ sessions: [workout(WEEK)] })?.rarestDrop).toBeNull();
   });
 
-  const goalWeek = (week_start: string, sessions: number, goal: number | null = 3) => ({
-    week_start,
-    goal,
-    sessions,
-    is_current: false,
-  });
-
   it.each([
-    ['met with a streak', [goalWeek('2026-12-07', 3), goalWeek(WEEK, 4)], 'Goal met: 4 of 3. 2 week streak.'],
+    ['met', { goal: 3, sessions: 4, met: true, streakWeeks: 2 }, 'Goal met: 4 of 3. 2 week streak.'],
     [
       'missed, ending a streak',
-      [goalWeek('2026-12-07', 3), goalWeek(WEEK, 1)],
+      { goal: 3, sessions: 1, met: false, streakWeeks: 1 },
       'Goal missed: 1 of 3. Your 1 week streak ended.',
     ],
-    ['missed without a streak', [goalWeek('2026-12-07', 0), goalWeek(WEEK, 1)], 'Goal missed: 1 of 3.'],
-    ['no goal that week', [goalWeek(WEEK, 1, null)], null],
-    ['no goal ever', [], null],
-    [
-      'ignores later weeks',
-      [goalWeek(WEEK, 3), { ...goalWeek('2026-12-21', 3), is_current: true }],
-      'Goal met: 3 of 3. 1 week streak.',
-    ],
-  ])('says how the goal went: %s', (_case, goal_weeks, expected) => {
-    expect(viewOf({ sessions: [workout(WEEK)], goal_weeks })?.goalText ?? null).toBe(expected);
+    ['missed without a streak', { goal: 3, sessions: 1, met: false, streakWeeks: 0 }, 'Goal missed: 1 of 3.'],
+    ['no goal', null, null],
+  ])('says how the goal went: %s', (_case, goal, expected) => {
+    expect(viewOf({ sessions: [workout(WEEK)], goal })?.goalText ?? null).toBe(expected);
   });
 });

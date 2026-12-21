@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { markRecapSeen, seenRecapWeek } from '../../lib/stats/weekly-recap.ts';
-import { recapCardWeek, recapPath, recapWeekTitle } from '../../lib/stats/weekly-recap-rules.ts';
+import { recapCardWeek, recapPath } from '../../lib/stats/weekly-recap-rules.ts';
+import { weekTitle } from '../../lib/ui/date-bucket-rules.ts';
 
 interface WeeklyRecapCardProps {
   userId: string;
@@ -17,7 +18,7 @@ export function WeeklyRecapCard({ userId, today, trainedDates }: WeeklyRecapCard
   return (
     <section className="panel stack" aria-labelledby={headingId}>
       <h2 id={headingId}>Your week is in</h2>
-      <p className="muted">{recapWeekTitle(week)}</p>
+      <p className="muted">{weekTitle(week)}</p>
       <div className="row spread">
         <Link className="button" to={recapPath(week)}>
           See your recap

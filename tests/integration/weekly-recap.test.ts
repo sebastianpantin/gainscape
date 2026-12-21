@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { queryWeeklyRecap } from '../../web/src/lib/stats/weekly-recap-rules.ts';
 import { weekKey } from '../../web/src/lib/ui/date-bucket-rules.ts';
-import { builtInExerciseId, createTestUser, db, postFunction, type TestUser } from './local-stack.ts';
+import { builtInExerciseId, createTestUser, db, grantDrop, postFunction, type TestUser } from './local-stack.ts';
 import { aSet, localDateOf, payloadAt, postSession, startsOnOneLocalDay, TIMEZONE } from './session-support.ts';
 
 describe('weekly recap', () => {
@@ -30,18 +31,13 @@ describe('weekly recap', () => {
     const payload = payloadAt(startedAt, [aSet(benchId, 0, 60, { reps: 5 }), aSet(benchId, 1, 62.5, { reps: 3 })]);
     await postSession(owner, payload);
     const [stored] = await db`select summary from public.sessions where id = ${payload.id}`;
-    const [item] = await db`select id, name, rarity::text, kind::text from public.items where kind = 'pet' limit 1`;
+    const [item] = await db`select key, name, rarity::text, kind::text from public.items where kind = 'pet' limit 1`;
     await db`delete from public.drops where session_id = ${payload.id}`;
-    const rolls = await db`select id, set_id from public.loot_rolls where session_id = ${payload.id} limit 2`;
-    expect(rolls).toHaveLength(2);
-    for (const [index, roll] of rolls.entries()) {
-      const revokedAt = index === 0 ? null : new Date();
-      await db`
-        insert into public.drops
-          (user_id, loot_roll_id, session_id, set_id, item_id, quantity, source, revoked_at, revoke_reason, revoked_quantity)
-        values (${owner.id}, ${roll.id}, ${payload.id}, ${roll.set_id}, ${item!.id}, 1, 'regular', ${revokedAt},
-          ${revokedAt && db`(enum_range(null::public.revoke_reason))[1]`}, ${revokedAt && 1})`;
-    }
+    await grantDrop(owner.id, payload.id, randomUUID(), item!.key, 1);
+    const revoked = await grantDrop(owner.id, payload.id, randomUUID(), item!.key, 1);
+    await db`
+      update public.drops set revoked_at = now(), revoke_reason = 'set_removed', revoked_quantity = 1
+      where id = ${revoked.dropId}`;
 
     const [baseline, ...sessions] = (await recapOf(owner, weekStart)).sessions;
     expect(baseline?.volume_kg).toBe(200);
