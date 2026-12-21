@@ -3,6 +3,16 @@ import { admin, db, newAnonClient, TEST_PASSWORD } from '../../tests/integration
 
 export { builtInExerciseId, resignedWithAnotherKey } from '../../tests/integration/local-stack.ts';
 
+export async function builtInExerciseCountFor(skillKey: string): Promise<number> {
+  const [row] = await db`
+    select count(*)::int as count
+    from public.exercises e
+    join public.exercise_skills es on es.exercise_id = e.id
+    join public.skills s on s.id = es.skill_id
+    where s.key = ${skillKey} and e.owner_user_id is null and e.archived_at is null`;
+  return row.count;
+}
+
 export async function sessionCount(username: string): Promise<number> {
   const [row] = await db`
     select count(*)::int as count
