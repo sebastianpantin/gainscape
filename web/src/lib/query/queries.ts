@@ -24,6 +24,7 @@ import { loadProfileCacheFirst, type Profile } from '../profile/profile.ts';
 import { type Preferences } from '../profile/preferences.ts';
 import { loadEnrollChoicesCacheFirst, loadProgramTemplatesCacheFirst } from '../programs/enrollment.ts';
 import { fetchLastLoggedSets, loadProgramsCacheFirst } from '../programs/programs.ts';
+import { type LastLoggedSet } from '../../offline/draft-edits.ts';
 import {
   FEED_PAGE_SIZE,
   fetchCollectionView,
@@ -329,16 +330,22 @@ export function fetchLatestExerciseList(queryClient: QueryClient, userId: string
   return queryClient.fetchQuery({ ...exerciseListLoadQuery(userId), staleTime: 0 });
 }
 
-export function lastLoggedWeightsQuery(exerciseIds: readonly string[]) {
+export function lastLoggedSetsQuery(exerciseIds: readonly string[]) {
   const sortedIds = [...exerciseIds].sort();
   return queryOptions({
-    queryKey: ['last-logged-weights', ...sortedIds] as const,
-    queryFn: async (): Promise<LastLoggedWeights> => {
-      const lastSets = await fetchLastLoggedSets(sortedIds);
-      return Object.fromEntries([...lastSets].map(([id, set]) => [id, set.weightKg]));
-    },
+    queryKey: ['last-logged-sets', ...sortedIds] as const,
+    queryFn: async (): Promise<Record<string, LastLoggedSet>> =>
+      Object.fromEntries(await fetchLastLoggedSets(sortedIds)),
     enabled: exerciseIds.length > 0,
   });
+}
+
+function weightsOf(lastSets: Record<string, LastLoggedSet>): LastLoggedWeights {
+  return Object.fromEntries(Object.entries(lastSets).map(([id, set]) => [id, set.weightKg]));
+}
+
+export function lastLoggedWeightsQuery(exerciseIds: readonly string[]) {
+  return queryOptions({ ...lastLoggedSetsQuery(exerciseIds), select: weightsOf });
 }
 
 export function questsQuery(userId: string) {
@@ -446,6 +453,7 @@ export const EVERY_QUERY = [
   garminImportReviewQuery,
   exerciseListLoadQuery,
   exerciseListQuery,
+  lastLoggedSetsQuery,
   lastLoggedWeightsQuery,
   questsQuery,
   questPointsQuery,

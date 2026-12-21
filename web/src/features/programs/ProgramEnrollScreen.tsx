@@ -1,4 +1,4 @@
-import { type LastLoggedWeights, type ProgramDefinition, type RoundingMode } from '@domain/index.ts';
+import { type ProgramDefinition, type RoundingMode } from '@domain/index.ts';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -17,7 +17,7 @@ import { useIsOffline } from '../../lib/platform/use-online.ts';
 import { usePreferences } from '../../lib/profile/preferences.ts';
 import { UNIT_OPTIONS, type UnitPref } from '../../lib/profile/profile.ts';
 import { enroll as enrollIn, type EnrollChoices, savedEnrollment } from '../../lib/programs/enrollment.ts';
-import { enrollChoicesQuery, lastLoggedWeightsQuery } from '../../lib/query/queries.ts';
+import { enrollChoicesQuery, lastLoggedSetsQuery, weeklyExerciseSetsQuery } from '../../lib/query/queries.ts';
 import { type LoadedState, loadedState } from '../../lib/query/query-state-rules.ts';
 import {
   barWeightLabel,
@@ -36,6 +36,8 @@ import {
   optionControls,
   optionFieldKey,
   referencePreview,
+  type LoggedSets,
+  recentlyLogged,
   replacedProgramName,
   roundingIncrementLabel,
   roundingTextOf,
@@ -73,7 +75,7 @@ const ROUNDING_MODES: { value: RoundingMode; label: string }[] = [
 ];
 
 const NOT_TRACKED = '';
-const NO_HISTORY: LastLoggedWeights = {};
+const NO_HISTORY: LoggedSets = {};
 
 function describedBy(...ids: (string | false | undefined)[]): string | undefined {
   const present = ids.filter((id) => typeof id === 'string');
@@ -105,9 +107,10 @@ function untouchedForm(
   return carried ? { ...form, inputValues: carriedInputs(carried.workingWeights, definition) } : form;
 }
 
-function useStartingHistory(exerciseIds: readonly string[]): LastLoggedWeights | undefined {
-  const { data } = useQuery({ ...lastLoggedWeightsQuery(exerciseIds), placeholderData: keepPreviousData });
-  return exerciseIds.length === 0 ? NO_HISTORY : data;
+function useStartingHistory(userId: string, exerciseIds: readonly string[]): LoggedSets | undefined {
+  const lastSets = useQuery({ ...lastLoggedSetsQuery(exerciseIds), placeholderData: keepPreviousData }).data;
+  const recentWeeks = useQuery(weeklyExerciseSetsQuery(userId)).data?.loaded;
+  return exerciseIds.length === 0 ? NO_HISTORY : recentlyLogged(lastSets, recentWeeks);
 }
 
 function EnrollHeading({ name = null }: { name?: string | null }) {
@@ -164,7 +167,7 @@ function EnrollFormScreen({ userId, program: { definition, name, exercises }, te
   const [confirmingReplace, setConfirmingReplace] = useState<EnrollProgramPayload | null>(null);
   const [enrolledRow] = useState(() => savedEnrollment(userId).enrollment);
   const typedForm = editedForm ?? untouchedForm(definition, unitPref, exercises, carried);
-  const lastLogged = useStartingHistory(startingWeightExerciseIds(definition, typedForm));
+  const lastLogged = useStartingHistory(userId, startingWeightExerciseIds(definition, typedForm));
   const form = withStartingWeights(definition, typedForm, lastLogged);
   const change = (changes: Partial<EnrollForm>) => {
     setFieldProblems([]);

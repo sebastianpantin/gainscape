@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type LastLoggedWeights, type OptionValue, type ProgramDefinition, type WeightUnit } from '@domain/index.ts';
+import { type OptionValue, type ProgramDefinition, type WeightUnit } from '@domain/index.ts';
 import { validateEnrollment } from '@domain/program-validate.ts';
 import {
   type BindableExercise,
@@ -19,6 +19,8 @@ import {
   templateListEntries,
   templateScheduleText,
   withOption,
+  type LoggedSets,
+  recentlyLogged,
   withStartingWeights,
   withUnit,
 } from '../../web/src/lib/programs/program-enroll-rules.ts';
@@ -872,7 +874,7 @@ describe('problems next to the field they belong to', () => {
 });
 
 describe('starting weight hint', () => {
-  function hintFor(definition: ProgramDefinition, unit: WeightUnit, lastLogged: LastLoggedWeights | undefined) {
+  function hintFor(definition: ProgramDefinition, unit: WeightUnit, lastLogged: LoggedSets | undefined) {
     return startingWeightHint(definition, initialEnrollForm(definition, unit, CATALOG), lastLogged);
   }
 
@@ -883,8 +885,8 @@ describe('starting weight hint', () => {
   });
 
   it('says where the filled-in weights come from when some lifts have history', () => {
-    expect(hintFor(STRONGLIFTS_5X5, 'kg', { 'id-back_squat': 100 })).toBe(
-      'Lifts you have logged start at your last weight. New to a lift? Start with the empty bar: 20 kg.',
+    expect(hintFor(STRONGLIFTS_5X5, 'kg', { 'id-back_squat': { weightKg: 100, reps: 5 } })).toBe(
+      'Lifts from the last 12 weeks start at your last weight, or lighter for more reps. New to a lift? Start with the empty bar: 20 kg.',
     );
   });
 
@@ -900,7 +902,7 @@ describe('starting weight hint', () => {
 });
 
 describe('filled-in starting weights', () => {
-  function filledIn(definition: ProgramDefinition, form: EnrollForm, lastLogged: LastLoggedWeights | undefined) {
+  function filledIn(definition: ProgramDefinition, form: EnrollForm, lastLogged: LoggedSets | undefined) {
     return withStartingWeights(definition, form, lastLogged).inputValues;
   }
 
@@ -916,15 +918,58 @@ describe('filled-in starting weights', () => {
   });
 
   it('starts a lift with history at its last logged weight, in the form unit', () => {
-    const lastLogged = { 'id-back_squat': 100 };
+    const lastLogged = { 'id-back_squat': { weightKg: 100, reps: 5 } };
     expect(filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG), lastLogged)).toMatchObject({
       squat: '100',
       bench: '20',
     });
     expect(filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, 'lb', CATALOG), lastLogged)).toMatchObject({
-      squat: '220.5',
+      squat: '220',
       bench: '45',
     });
+  });
+
+  it('takes weight off when the program asks for more reps than were last logged, and never adds any for fewer', () => {
+    const squat = (weightKg: number, reps: number) =>
+      filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG), {
+        'id-back_squat': { weightKg, reps },
+      }).squat;
+    expect(squat(140, 1)).toBe('122.5');
+    expect(squat(100, 3)).toBe('92.5');
+    expect(squat(80, 12)).toBe('80');
+  });
+
+  it('gives the 10-rep tier of GZCLP less than the 3-rep tier of the same exercise', () => {
+    const form = initialEnrollForm(GZCLP, 'kg', CATALOG);
+    const bindings = { ...form.bindings, 'squat-t1': 'id-back_squat', 'squat-t2': 'id-back_squat' };
+    expect(filledIn(GZCLP, { ...form, bindings }, { 'id-back_squat': { weightKg: 100, reps: 5 } })).toMatchObject({
+      'squat-t1': '100',
+      'squat-t2': '85',
+    });
+  });
+
+  it('rounds a logged weight down to one the program can load', () => {
+    const squat = (unit: WeightUnit, weightKg: number) =>
+      filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, unit, CATALOG), {
+        'id-back_squat': { weightKg, reps: 5 },
+      }).squat;
+    expect(squat('kg', 61.4)).toBe('60');
+    expect(squat('lb', 61.23)).toBe('135');
+    expect(squat('kg', 15)).toBe('20');
+  });
+
+  it('does not take the weight of a hold, or of a set without weight, for a weight to repeat', () => {
+    const form = initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG);
+    expect(filledIn(STRONGLIFTS_5X5, form, { 'id-back_squat': { weightKg: 60, reps: 0 } }).squat).toBe('20');
+    expect(filledIn(STRONGLIFTS_5X5, form, { 'id-back_squat': { weightKg: 0, reps: 12 } }).squat).toBe('20');
+  });
+
+  it('forgets a lift not trained in the weeks that are known', () => {
+    const sets = { squat: { weightKg: 140, reps: 5 }, bench: { weightKg: 80, reps: 5 } };
+    const weeks = [{ week_start: '2026-12-14', exercise_id: 'bench', sets: 3 }];
+    expect(recentlyLogged(sets, weeks)).toEqual({ bench: { weightKg: 80, reps: 5 } });
+    expect(recentlyLogged(undefined, weeks)).toBeUndefined();
+    expect(recentlyLogged(sets, undefined)).toBeUndefined();
   });
 
   it('starts a lift without a barbell light: 10 kg or 20 lb', () => {
@@ -935,7 +980,7 @@ describe('filled-in starting weights', () => {
   it('keeps what the lifter typed or cleared', () => {
     const form = initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG);
     const typed = { ...form, inputValues: { squat: '60', bench: '' } };
-    expect(filledIn(STRONGLIFTS_5X5, typed, { 'id-back_squat': 100 })).toMatchObject({
+    expect(filledIn(STRONGLIFTS_5X5, typed, { 'id-back_squat': { weightKg: 100, reps: 5 } })).toMatchObject({
       squat: '60',
       bench: '',
       row: '20',
@@ -951,7 +996,11 @@ describe('filled-in starting weights', () => {
 
   it('fills in nothing until the history is known, and never a max', () => {
     expect(filledIn(STRONGLIFTS_5X5, initialEnrollForm(STRONGLIFTS_5X5, 'kg', CATALOG), undefined)).toEqual({});
-    expect(filledIn(MADCOW_5X5, initialEnrollForm(MADCOW_5X5, 'kg', CATALOG), { 'id-back_squat': 100 })).toEqual({});
+    expect(
+      filledIn(MADCOW_5X5, initialEnrollForm(MADCOW_5X5, 'kg', CATALOG), {
+        'id-back_squat': { weightKg: 100, reps: 5 },
+      }),
+    ).toEqual({});
   });
 
   it('makes the untouched form of a program that asks for working weights ready to start', () => {

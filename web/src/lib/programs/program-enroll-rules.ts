@@ -3,7 +3,6 @@ import {
   DEFAULT_ROUNDING,
   evaluateNumber,
   type InputKind,
-  type LastLoggedWeights,
   MAX_REFERENCE_VALUE,
   type OptionDecl,
   type OptionValue,
@@ -14,10 +13,14 @@ import {
   roundTo,
   type WeightUnit,
 } from '@domain/index.ts';
+import { roundPrescribedLoad } from '@domain/load-rounding.ts';
+import { loadRatioAtFailure } from '@domain/math.ts';
+import { type LastLoggedSet } from '../../offline/draft-edits.ts';
 import { formatCount } from '../format.ts';
 import { capitalized } from '../names.ts';
 import { type Parsed } from '../parsed.ts';
 import { columnsOf } from '../rows.ts';
+import { type WeeklyExerciseSetRow } from '../stats/volume-history-rules.ts';
 import { parsedDecimal, shownWeight } from '../units.ts';
 
 export const UPDATE_APP_TEXT = 'Update the app to use this program';
@@ -504,37 +507,70 @@ export function enrollFieldProblems(definition: ProgramDefinition, form: EnrollF
 
 const LIGHT_START: Readonly<Record<WeightUnit, number>> = { kg: 10, lb: 20 };
 
+export type LoggedSets = Readonly<Record<string, LastLoggedSet>>;
+
+export function recentlyLogged(
+  lastSets: LoggedSets | undefined,
+  recentWeeks: readonly WeeklyExerciseSetRow[] | undefined,
+): LoggedSets | undefined {
+  if (lastSets === undefined || recentWeeks === undefined) return undefined;
+  const trained = new Set(recentWeeks.map((week) => week.exercise_id));
+  return Object.fromEntries(Object.entries(lastSets).filter(([exerciseId]) => trained.has(exerciseId)));
+}
+
 interface StartingWeight {
   lift: string;
   source: 'logged' | 'bar' | 'light';
   text: string;
 }
 
-function usableBarWeight(form: EnrollForm): string {
-  const { barWeight } = roundingOf(form);
-  return String(barWeight.kind === 'ok' ? barWeight.value : DEFAULT_ROUNDING[form.unit].barWeight);
+function usableRounding(form: EnrollForm): { increment: number; barWeight: number } {
+  const { increment, barWeight } = roundingOf(form);
+  const usual = DEFAULT_ROUNDING[form.unit];
+  return {
+    increment: increment.kind === 'ok' ? increment.value : usual.increment,
+    barWeight: barWeight.kind === 'ok' ? barWeight.value : usual.barWeight,
+  };
+}
+
+function mostRepsAsked(definition: ProgramDefinition, lift: string): number {
+  const asked = definition.schedule.days
+    .flatMap((day) => day.slots)
+    .filter((slot) => slot.lift === lift)
+    .flatMap(({ scheme }) => {
+      if (scheme.kind === 'repeat') return [scheme.maxReps ?? scheme.reps ?? 0];
+      if (scheme.kind === 'sets') return scheme.sets.map((set) => set.maxReps ?? set.reps ?? 0);
+      return scheme.kind === 'stages' ? scheme.stages.map((stage) => stage.reps) : [];
+    });
+  return Math.max(0, ...asked);
+}
+
+function weightForReps({ weightKg, reps }: LastLoggedSet, asked: number): number | null {
+  if (weightKg <= 0) return null;
+  if (reps === 0 || asked === 0) return reps === asked ? weightKg : null;
+  return weightKg * Math.min(1, loadRatioAtFailure(reps) / loadRatioAtFailure(asked));
 }
 
 function startingWeightOf(
   definition: ProgramDefinition,
   form: EnrollForm,
-  lastLogged: LastLoggedWeights,
+  lastLogged: LoggedSets,
   lift: string,
 ): StartingWeight {
-  const loggedKg = lastLogged[form.bindings[lift] ?? ''];
-  if (loggedKg !== undefined && loggedKg > 0)
-    return { lift, source: 'logged', text: String(shownWeight(loggedKg, form.unit)) };
   const barbell = definition.lifts.find((candidate) => candidate.key === lift)?.barbell !== false;
+  const rounding = usableRounding(form);
+  const lastSet = lastLogged[form.bindings[lift] ?? ''];
+  const startKg = lastSet ? weightForReps(lastSet, mostRepsAsked(definition, lift)) : null;
+  if (startKg !== null) {
+    const loadable = roundPrescribedLoad(shownWeight(startKg, form.unit), { ...rounding, mode: 'down' }, barbell);
+    return { lift, source: 'logged', text: String(loadable) };
+  }
   return barbell
-    ? { lift, source: 'bar', text: usableBarWeight(form) }
+    ? { lift, source: 'bar', text: String(rounding.barWeight) }
     : { lift, source: 'light', text: String(LIGHT_START[form.unit]) };
 }
 
-function startingWeights(
-  definition: ProgramDefinition,
-  form: EnrollForm,
-  lastLogged: LastLoggedWeights,
-): StartingWeight[] {
+function startingWeights(definition: ProgramDefinition, form: EnrollForm, lastLogged: LoggedSets): StartingWeight[] {
   return workingWeightLifts(definition, form).map((lift) => startingWeightOf(definition, form, lastLogged, lift));
 }
 
@@ -550,7 +586,7 @@ export function startingWeightExerciseIds(definition: ProgramDefinition, form: E
 export function withStartingWeights(
   definition: ProgramDefinition,
   form: EnrollForm,
-  lastLogged: LastLoggedWeights | undefined,
+  lastLogged: LoggedSets | undefined,
 ): EnrollForm {
   if (lastLogged === undefined) return form;
   const filledIn = startingWeights(definition, form, lastLogged).map(({ lift, text }) => [lift, text]);
@@ -560,12 +596,12 @@ export function withStartingWeights(
 export function startingWeightHint(
   definition: ProgramDefinition,
   form: EnrollForm,
-  lastLogged: LastLoggedWeights = {},
+  lastLogged: LoggedSets = {},
 ): string | null {
   const sources = new Set(startingWeights(definition, form, lastLogged).map(({ source }) => source));
   const sentences = [
-    sources.has('logged') && 'Lifts you have logged start at your last weight.',
-    sources.has('bar') && `New to a lift? Start with the empty bar: ${usableBarWeight(form)} ${form.unit}.`,
+    sources.has('logged') && 'Lifts from the last 12 weeks start at your last weight, or lighter for more reps.',
+    sources.has('bar') && `New to a lift? Start with the empty bar: ${usableRounding(form).barWeight} ${form.unit}.`,
     sources.has('light') && `Without a bar, start light: ${LIGHT_START[form.unit]} ${form.unit}.`,
   ].filter((sentence) => sentence !== false);
   return sentences.length === 0 ? null : sentences.join(' ');

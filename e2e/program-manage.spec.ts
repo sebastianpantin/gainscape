@@ -135,7 +135,7 @@ test('a new lifter starts StrongLifts from the filled-in weights, with a logged 
   await expect(weight('Deadlift', 'kg')).toHaveValue('20');
 
   await page.getByRole('radio', { name: 'Pounds', exact: true }).click();
-  await expect(weight('Bench press', 'lb')).toHaveValue('132.3');
+  await expect(weight('Bench press', 'lb')).toHaveValue('130');
   await expect(weight('Deadlift', 'lb')).toHaveValue('45');
   await page.getByRole('radio', { name: 'Kilograms', exact: true }).click();
 
