@@ -29,10 +29,12 @@ import {
 } from '../../lib/query/queries.ts';
 import { finishOutcomeOf, type FinishSummary, recallFinishOutcome } from '../../offline/finish-outcome.ts';
 import {
+  barRolls,
   bonusText,
   challengeFailReason,
   challengeHeadline,
   challengeNotAppliedText,
+  followStops,
   type LevelUpTakeover as LevelUpTakeoverContent,
   levelUpCueDelayMs,
   levelUpTakeover,
@@ -46,11 +48,11 @@ import {
   skipsRevealOnKey,
   takeoverKicker,
   unappliedChangesText,
-  gainBarLabel,
-  xpToNextLevelText,
 } from './reveal-rules.ts';
 import { describeRecord } from '../../lib/workout/record-text-rules.ts';
 import { type LoadedItems, LootPanel } from './LootPanel.tsx';
+import { LevelTick, SkillGainBar } from './SkillGainBar.tsx';
+import { type FollowedSections, useRevealFollow } from './use-reveal-follow.ts';
 import { ShareCardPanel } from './ShareCardPanel.tsx';
 
 const TOTAL_COUNT_UP_MS = 900;
@@ -114,45 +116,9 @@ function useRevealPlayback(
   return { phase, skip };
 }
 
-function percent(fraction: number): string {
-  return `${(Math.min(1, Math.max(0, fraction)) * 100).toFixed(1)}%`;
-}
-
-interface GainBarProps {
-  skillName: string;
-  xpAfter: number;
-  gain: number;
-  delaySeconds: number;
-}
-
-function GainBar({ skillName, xpAfter, gain, delaySeconds }: GainBarProps) {
-  const after = levelProgress(xpAfter);
-  const before = levelProgress(Math.max(0, xpAfter - gain));
-  const startFraction = before.level === after.level ? before.fractionToNextLevel : 0;
-  const endFraction = after.fractionToNextLevel;
-  return (
-    <>
-      <div className="meter" role="img" aria-label={gainBarLabel(skillName, xpAfter)}>
-        <div className="gain-before" style={{ width: percent(startFraction) }} />
-        <div
-          className="gain-added"
-          style={{
-            left: percent(startFraction),
-            width: percent(endFraction - startFraction),
-            animationDelay: `${delaySeconds}s`,
-          }}
-        />
-      </div>
-      <span className="muted tiny" aria-hidden="true">
-        {xpToNextLevelText(xpAfter)}
-      </span>
-    </>
-  );
-}
-
 const SPARKS_BY_TIER: Record<LevelUpTier, number> = { normal: 12, milestone: 24, max: 24 };
 const TAKEOVER_ICON_SIZE = 96;
-const SUMMARY_TWO_COLUMNS_FROM = 6;
+const SUMMARY_COMPACT_FROM = 6;
 
 interface LevelUpTakeoverProps {
   timing: RevealTakeover;
@@ -182,7 +148,7 @@ function LevelUpTakeover({ timing, takeover, nameOf }: LevelUpTakeoverProps) {
         ) : (
           <>
             <span className="takeover-kicker">{takeoverKicker(tier, entries.length)}</span>
-            <ul className={entries.length >= SUMMARY_TWO_COLUMNS_FROM ? 'takeover-list wide' : 'takeover-list'}>
+            <ul className={entries.length >= SUMMARY_COMPACT_FROM ? 'takeover-list compact' : 'takeover-list'}>
               {entries.map((entry) => (
                 <li key={entry.skill} className={`tier-${entry.tier}`}>
                   <SkillIcon skillKey={entry.skill} />
@@ -286,6 +252,10 @@ export function RevealScreen({ userId }: RevealScreenProps) {
   const xpHeadingId = useId();
   const recordsHeadingId = useId();
   const { phase, skip } = useRevealPlayback(userId, timeline, cueTier, title, playsReveal(summary));
+  const [revealStartedAtMs] = useState(() => performance.now());
+  const followed = useRef<FollowedSections>({});
+  const hasLoot = (summary?.drops?.length ?? 0) > 0;
+  useRevealFollow(followStops(timeline, hasLoot), followed, playsReveal(summary) && phase !== 'skipped');
 
   useEffect(() => {
     if (sessionId) markInstallCardDue(userId);
@@ -364,9 +334,12 @@ export function RevealScreen({ userId }: RevealScreenProps) {
           +<CountUp value={totalXp} durationMs={TOTAL_COUNT_UP_MS} animate={phase === 'playing'} format={formatXp} /> XP
         </span>
         {phase === 'playing' && (
-          <button type="button" className="button reveal-skip" onClick={skip}>
-            Skip
-          </button>
+          <>
+            <div className="reveal-skip-dock" aria-hidden="true" />
+            <button type="button" className="button reveal-skip" onClick={skip}>
+              Skip
+            </button>
+          </>
         )}
       </header>
       {phase === 'playing' && timeline.takeover && takeoverContent && (
@@ -387,6 +360,7 @@ export function RevealScreen({ userId }: RevealScreenProps) {
           {skillsWithXp.map((skill, index) => {
             const gain = summary.xpBySkill[skill.key];
             const levelUp = leveledUp.get(skill.key);
+            const rolls = barRolls(timeline.barDelaysS[index] ?? 0, levelUp ?? null);
             const xpAfter = xpBySkillId?.get(skill.id);
             const challengeBonus = bonusText('Challenge', summary.challengeBonusBySkill, skill.key);
             const gearBonus = bonusText('Gear', summary.gearBonusBySkill, skill.key);
@@ -403,7 +377,7 @@ export function RevealScreen({ userId }: RevealScreenProps) {
                       {skill.name}: <strong>+{formatXp(gain)} XP</strong>
                     </span>
                     {levelUp ? (
-                      <span className="accent-text tiny">lvl {levelUp.to} ▲</span>
+                      <LevelTick levelUp={levelUp} rolls={rolls} />
                     ) : (
                       xpAfter !== undefined && <span className="muted tiny">lvl {levelProgress(xpAfter).level}</span>
                     )}
@@ -411,11 +385,12 @@ export function RevealScreen({ userId }: RevealScreenProps) {
                   {challengeBonus && <span className="muted tiny">{challengeBonus}</span>}
                   {gearBonus && <span className="muted tiny">{gearBonus}</span>}
                   {xpAfter !== undefined && (
-                    <GainBar
+                    <SkillGainBar
                       skillName={skill.name}
                       xpAfter={xpAfter}
                       gain={gain}
-                      delaySeconds={timeline.barDelaysS[index] ?? 0}
+                      rolls={rolls}
+                      revealStartedAtMs={revealStartedAtMs}
                     />
                   )}
                 </div>
@@ -425,7 +400,13 @@ export function RevealScreen({ userId }: RevealScreenProps) {
         </ul>
       </section>
       {summary.levelUps.length > 0 && (
-        <section className="panel stack level-ups pop" style={{ animationDelay: `${timeline.levelUpDelayS ?? 0}s` }}>
+        <section
+          ref={(section) => {
+            followed.current.levelUps = section;
+          }}
+          className="panel stack level-ups pop reveal-stop"
+          style={{ animationDelay: `${timeline.levelUpDelayS ?? 0}s` }}
+        >
           <h2 className="row">
             <LevelUpIcon />
             Level up!
@@ -443,7 +424,13 @@ export function RevealScreen({ userId }: RevealScreenProps) {
         </section>
       )}
       {summary.prs.length > 0 && (
-        <section className="panel stack rise" style={{ animationDelay: `${timeline.recordsDelayS ?? 0}s` }}>
+        <section
+          ref={(section) => {
+            followed.current.records = section;
+          }}
+          className="panel stack rise reveal-stop"
+          style={{ animationDelay: `${timeline.recordsDelayS ?? 0}s` }}
+        >
           <h2 id={recordsHeadingId}>New records</h2>
           <ul className="record-list" aria-labelledby={recordsHeadingId}>
             {summary.prs.map((record, index) => {
@@ -469,14 +456,21 @@ export function RevealScreen({ userId }: RevealScreenProps) {
         </section>
       )}
       {questReveal && <QuestPanel reveal={questReveal} delayS={timeline.lootDelayS} />}
-      <LootPanel
-        userId={userId}
-        sessionIds={outcome?.sessionIds ?? []}
-        drops={drops}
-        items={items}
-        delayS={timeline.lootDelayS}
-        onShown={showLoot}
-      />
+      <div
+        ref={(section) => {
+          followed.current.loot = section;
+        }}
+        className="reveal-stop"
+      >
+        <LootPanel
+          userId={userId}
+          sessionIds={outcome?.sessionIds ?? []}
+          drops={drops}
+          items={items}
+          delayS={timeline.lootDelayS}
+          onShown={showLoot}
+        />
+      </div>
       <ShareCardPanel
         settled={phase !== 'playing' && items !== 'loading'}
         lootWaiting={drops.length > 0 && !lootShown}
