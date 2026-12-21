@@ -51,7 +51,7 @@ import {
 } from './reveal-rules.ts';
 import { describeRecord } from '../../lib/workout/record-text-rules.ts';
 import { type LoadedItems, LootPanel } from './LootPanel.tsx';
-import { LevelTick, SkillGainBar } from './SkillGainBar.tsx';
+import { LevelTick, SkillGainBar, SkillGainRow } from './SkillGainBar.tsx';
 import { type FollowedSections, useRevealFollow } from './use-reveal-follow.ts';
 import { ShareCardPanel } from './ShareCardPanel.tsx';
 
@@ -366,10 +366,10 @@ export function RevealScreen({ userId }: RevealScreenProps) {
             const challengeBonus = bonusText('Challenge', summary.challengeBonusBySkill, skill.key);
             const gearBonus = bonusText('Gear', summary.gearBonusBySkill, skill.key);
             return (
-              <li
+              <SkillGainRow
                 key={skill.key}
-                className="skill-gain rise"
-                style={{ animationDelay: `${timeline.skillDelaysS[index] ?? 0}s` }}
+                delayS={timeline.skillDelaysS[index] ?? 0}
+                revealStartedAtMs={revealStartedAtMs}
               >
                 <SkillIcon skillKey={skill.key} />
                 <div className="skill-gain-body">
@@ -378,7 +378,7 @@ export function RevealScreen({ userId }: RevealScreenProps) {
                       {skill.name}: <strong>+{formatXp(gain)} XP</strong>
                     </span>
                     {levelUp ? (
-                      <LevelTick levelUp={levelUp} rolls={rolls} />
+                      <LevelTick levelUp={levelUp} rolls={rolls} revealStartedAtMs={revealStartedAtMs} />
                     ) : (
                       xpAfter !== undefined && <span className="muted tiny">lvl {levelProgress(xpAfter).level}</span>
                     )}
@@ -395,7 +395,7 @@ export function RevealScreen({ userId }: RevealScreenProps) {
                     />
                   )}
                 </div>
-              </li>
+              </SkillGainRow>
             );
           })}
         </ul>

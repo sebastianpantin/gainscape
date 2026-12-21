@@ -1,6 +1,6 @@
 import { levelProgress } from '@domain/index.ts';
 import type { LevelUp } from '@domain/types.ts';
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { type BarRolls, gainBarLabel, xpToNextLevelText } from './reveal-rules.ts';
 
 const MS_PER_SECOND = 1000;
@@ -9,14 +9,41 @@ function percent(fraction: number): string {
   return `${(Math.min(1, Math.max(0, fraction)) * 100).toFixed(1)}%`;
 }
 
+function useLateS(revealStartedAtMs: number): number {
+  const [lateS] = useState(() => (performance.now() - revealStartedAtMs) / MS_PER_SECOND);
+  return lateS;
+}
+
 function during({ startS, lengthS }: { startS: number; lengthS: number }): CSSProperties {
   return { animationDelay: `${startS}s`, animationDuration: `${lengthS}s` };
 }
 
-export function LevelTick({ levelUp, rolls }: { levelUp: LevelUp; rolls: BarRolls }) {
+interface SkillGainRowProps {
+  delayS: number;
+  revealStartedAtMs: number;
+  children: ReactNode;
+}
+
+export function SkillGainRow({ delayS, revealStartedAtMs, children }: SkillGainRowProps) {
+  const lateS = useLateS(revealStartedAtMs);
+  return (
+    <li className="skill-gain rise" style={{ animationDelay: `${Math.max(0, delayS - lateS)}s` }}>
+      {children}
+    </li>
+  );
+}
+
+interface LevelTickProps {
+  levelUp: LevelUp;
+  rolls: BarRolls;
+  revealStartedAtMs: number;
+}
+
+export function LevelTick({ levelUp, rolls, revealStartedAtMs }: LevelTickProps) {
+  const lateS = useLateS(revealStartedAtMs);
   return (
     <span className="accent-text tiny level-tick">
-      <span className="level-tick-final" style={{ animationDelay: `${rolls.last.startS}s` }}>
+      <span className="level-tick-final" style={{ animationDelay: `${rolls.last.startS - lateS}s` }}>
         lvl {levelUp.to} ▲
       </span>
       {rolls.full.map((roll, index) => (
@@ -24,7 +51,7 @@ export function LevelTick({ levelUp, rolls }: { levelUp: LevelUp; rolls: BarRoll
           key={roll.level}
           className={index === 0 ? 'level-tick-step first' : 'level-tick-step'}
           aria-hidden="true"
-          style={during(roll)}
+          style={during({ ...roll, startS: roll.startS - lateS })}
         >
           lvl {roll.level}
         </span>
@@ -42,7 +69,7 @@ interface SkillGainBarProps {
 }
 
 export function SkillGainBar({ skillName, xpAfter, gain, rolls, revealStartedAtMs }: SkillGainBarProps) {
-  const [lateS] = useState(() => (performance.now() - revealStartedAtMs) / MS_PER_SECOND);
+  const lateS = useLateS(revealStartedAtMs);
   const after = levelProgress(xpAfter);
   const before = levelProgress(Math.max(0, xpAfter - gain));
   const rollsOver = rolls.full.length > 0;
