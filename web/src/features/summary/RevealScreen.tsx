@@ -262,7 +262,8 @@ export function RevealScreen({ userId }: RevealScreenProps) {
   const summary = outcome?.summary ?? null;
   const { unitPref } = usePreferences();
   const exercises = useQuery(exerciseListQuery(userId)).data ?? [];
-  const standing = loadedAfterMount(useQuery({ ...standingQuery(userId), refetchOnMount: 'always' }));
+  const standingLoad = useQuery({ ...standingQuery(userId), refetchOnMount: 'always' });
+  const standing = loadedAfterMount(standingLoad);
   const skills = useQuery(skillsQuery).data ?? standing?.skills.map(({ skill }) => skill) ?? NO_SKILLS;
   const xpBySkillId = standing && new Map(standing.skills.map(({ skill, progress }) => [skill.id, progress.xp]));
   const itemCatalog = useQuery(itemCatalogQuery(userId));
@@ -478,7 +479,7 @@ export function RevealScreen({ userId }: RevealScreenProps) {
         onShown={showLoot}
       />
       <ShareCardPanel
-        settled={phase !== 'playing' && items !== 'loading'}
+        settled={phase !== 'playing' && items !== 'loading' && standingLoad.isFetchedAfterMount}
         lootWaiting={drops.length > 0 && !lootShown}
         userId={userId}
         summary={summary}
