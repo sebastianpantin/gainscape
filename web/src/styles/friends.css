@@ -155,9 +155,11 @@
   flex-grow: 1;
   display: flex;
   align-items: center;
+  min-width: 0;
   min-height: 44px;
   font-size: var(--font-size-xs);
   color: inherit;
+  overflow-wrap: anywhere;
 }
 
 .hiscore-value {
