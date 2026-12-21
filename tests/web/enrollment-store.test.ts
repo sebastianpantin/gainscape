@@ -430,6 +430,13 @@ describe('forgetting the stored Enrollment', () => {
     });
   });
 
+  it('no longer counts as refreshed, so an enrollment made since is loading rather than missing', () => {
+    const storage = storedWithEnrollment();
+    storeRecord(storage, USER_ID, { enrollment: madcowEnrollmentRow(), refreshed: true });
+    forgetStoredEnrollment(storage, USER_ID);
+    expect(storedEnrollment(storage, USER_ID).refreshed).toBe(false);
+  });
+
   it('erases the whole stored copy of one user', () => {
     const storage = storedWithEnrollment();
     storeRecord(storage, OTHER_USER_ID, { enrollment: madcowEnrollmentRow() });

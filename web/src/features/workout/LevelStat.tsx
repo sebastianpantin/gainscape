@@ -1,6 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShownNumber } from '../../components/ShownNumber.tsx';
+import { deviceStorage } from '../../lib/platform/keyed-store.ts';
+import { readLastSeenNumber } from '../../lib/ui/last-seen-number-store.ts';
 import { useCountUp } from '../../lib/ui/use-count-up.ts';
+
+const NO_NUMBER_YET = '\u00a0';
 
 interface LevelStatProps {
   userId: string;
@@ -29,5 +34,21 @@ export function LevelStat({ userId, totalLevel, combatLevel }: LevelStatProps) {
         </strong>
       </span>
     </Link>
+  );
+}
+
+export function LoadingLevelStat({ userId }: { userId: string }) {
+  const [[total, combat]] = useState(() =>
+    ['total-level', 'combat-level'].map((metric) => readLastSeenNumber(deviceStorage(), userId, metric)),
+  );
+  return (
+    <div className="header-stat" aria-hidden="true">
+      <span className="header-stat-part">
+        <span className="muted tiny">Total level</span> <strong>{total ?? NO_NUMBER_YET}</strong>
+      </span>
+      <span className="header-stat-part">
+        <span className="muted tiny">Combat</span> <strong>{combat ?? NO_NUMBER_YET}</strong>
+      </span>
+    </div>
   );
 }

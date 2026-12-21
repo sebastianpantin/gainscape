@@ -41,6 +41,7 @@ import {
   programLoadStatus,
   type ProgramRefreshState,
   programStatusText,
+  savedProgramLoadStatus,
   type SkipDayEvent,
 } from './program-today-rules.ts';
 
@@ -209,5 +210,12 @@ export function useActiveProgram(userId: string) {
     forgetEnrollment(userId);
   };
 
-  return { ...saved, loadStatus, statusText: programStatusText(loadStatus), adjust, stop };
+  return {
+    ...saved,
+    loadStatus,
+    savedLoadStatus: savedProgramLoadStatus(loadStatus, stored),
+    statusText: programStatusText(loadStatus),
+    adjust,
+    stop,
+  };
 }

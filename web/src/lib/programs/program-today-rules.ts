@@ -244,6 +244,13 @@ export function programLoadStatus(input: ProgramLoadInput): ProgramLoadStatus {
   return input.hasCachedEnrollment ? 'cached' : UNCACHED_STATUS[input.refresh];
 }
 
+export function savedProgramLoadStatus(
+  loadStatus: ProgramLoadStatus,
+  stored: { refreshed: boolean },
+): ProgramLoadStatus {
+  return stored.refreshed && loadStatus !== 'cached' ? 'none' : loadStatus;
+}
+
 export function programStatusText(status: ProgramLoadStatus): string | null {
   return STATUS_TEXT[status];
 }

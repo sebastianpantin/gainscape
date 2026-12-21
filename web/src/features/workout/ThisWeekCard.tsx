@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { weeklyGoalQuery } from '../../lib/query/queries.ts';
+import { type WeeklyGoalStatus } from '../../lib/progress/weekly-goal-rules.ts';
 import { thisWeekView, WEEKDAY_LETTERS, type WeekStripDay, weekStripLabel } from './week-strip-rules.ts';
 
 function WeekStrip({ days }: { days: readonly WeekStripDay[] }) {
@@ -33,13 +32,14 @@ function LoadingWeekStrip() {
 }
 
 interface ThisWeekCardProps {
+  goal: WeeklyGoalStatus | null | undefined;
   today: string | null;
   trainedDates: readonly string[] | undefined;
 }
 
-export function ThisWeekCard({ today, trainedDates }: ThisWeekCardProps) {
+export function ThisWeekCard({ goal, today, trainedDates }: ThisWeekCardProps) {
   const headingId = useId();
-  const view = thisWeekView(useQuery(weeklyGoalQuery).data, today, trainedDates);
+  const view = thisWeekView(goal, today, trainedDates);
   return (
     <section className="panel stack" aria-labelledby={headingId} aria-busy={view.summary === null}>
       <div className="row spread wrap">
@@ -48,7 +48,9 @@ export function ThisWeekCard({ today, trainedDates }: ThisWeekCardProps) {
       </div>
       {view.days ? <WeekStrip days={view.days} /> : <LoadingWeekStrip />}
       <div className="row spread wrap">
-        <span>{view.summary ?? 'Loading this week'}</span>
+        <span className={view.summary === null ? 'week-summary-loading' : undefined}>
+          {view.summary ?? 'Loading this week'}
+        </span>
         {view.offerGoal && (
           <Link className="tap-link" to="/profile/settings">
             Set a weekly goal

@@ -9,12 +9,13 @@ The Train tab at `/`. It logs a workout as an offline-first draft (`../../offlin
 
 ## Map
 
-- Entry point: `WorkoutScreen.tsx`. It composes: it calls the hooks, builds the `LiftCardContext` and renders `TodayView` (no draft), `SavingWorkoutView` (finished or syncing), `LiftExerciseCard`, `LiftSupersetCard`, `CardioExerciseCard`, `HoldExerciseCard` and `ChallengeBanner`. Each data effect and each group of commands lives in its own `use-*.ts` hook, called in a fixed order before the loading early return, so the hooks take a nullable draft.
+- Entry point: `WorkoutScreen.tsx`. It calls the hooks, builds the `LiftCardContext` and renders `TodayView` (no draft), `SavingWorkoutView` (finished or syncing), `LiftExerciseCard`, `LiftSupersetCard`, `CardioExerciseCard`, `HoldExerciseCard` and `ChallengeBanner`. Data effects and command groups live in `use-*.ts` hooks, called before the loading early return, so they take a nullable draft.
 - Commands: `use-workout-commands.ts` and `use-finish-workout.ts`; `use-workout-previews.ts` builds the XP and record previews and set feedback. Per-workout state goes through `useSessionState`, which resets when `sessionId` changes.
 - Lift cards: `LiftExerciseCard.tsx` (one lift), `LiftSupersetCard.tsx` (a group, around `SupersetCard`), both built from `LiftExerciseIntro.tsx` and `LiftSetRow.tsx`. They read everything from one `LiftCardContext` prop (`lift-card-context.ts`), as the cardio and hold cards read `ExerciseCardActions`.
-- Pure rules: `*-rules.ts`, `workout-help.ts`, `xp-preview.ts` and `record-preview.ts`, each tested in `tests/web/<name>.test.ts`. `workout-rules.ts` holds the finish and saving text, counts and steps.
+- Pure rules: `*-rules.ts`, `workout-help.ts`, `xp-preview.ts` and `record-preview.ts`, each tested in `tests/web/<name>.test.ts`.
 - Hooks are `use-*.ts`. `use-finish-sync.ts` is a thin adapter over `offline/finish-retries.ts`, `finish-lock.ts` and `finish-outcome.ts`, and wires the live `FinishIo`.
 - Rows: `SetRow.tsx` (lifts), `HoldSetRow.tsx`, `CardioSetRow.tsx` with `BoutFields.tsx`; history reuses their field exports. `SupersetCard.tsx` is presentational (the screen passes `renderCell`). `SetRow` skips renders on equal props: pass callbacks through `useLatestCallbacks`, or every row re-renders on each edit.
+- Train keeps still while it loads (`use-settled-layout.ts`, `e2e/train-layout.spec.ts`): Start waits until the heights above it are known, from saved copies on a known device, else at most `LONGEST_LAYOUT_WAIT_MS`; each card below waits for the cards above it.
 - `ActiveWorkoutBar.tsx` is mounted by `App.tsx` on every route except `/` and `/reveal`.
 - `WorkoutClock.tsx` (the elapsed time in `.finish-bar`) ticks itself once a second so the screen does not re-render; its `timer` name changes once a minute and nothing announces the ticks.
 
@@ -25,7 +26,7 @@ The Train tab at `/`. It logs a workout as an offline-first draft (`../../offlin
 - In the preview, only `unknown` shows `~?` and adds nothing to the total. `cold_start` and `unrated` show flat XP, and warm-ups show 0 XP.
 - The note's `est. RIR N` (`SetPreview.estimatedRirForXp`) takes N from the domain `rirForXp` (after later sets raise it), so the shown number explains the shown XP. It appears only when `hasEstimatedRir`; a rated lift adds that its Effort counts toward the 1RM estimate. Cardio and holds get the `cardio_or_hold` basis and no note, since they never feed a 1RM estimate.
 - Cards are keyed by the draft exercise's stable `clientId`, and so is the open Swap picker. Removing an identical exercise then leaves the others in place.
-- The Swap picker lists up to 6 similar lifts until the user types (`similarExercises`): a shared top skill only (ties count), lifts that share a name word other than a setup word such as `barbell` or `seated` first, then by skill-share overlap. There is no movement-pattern field, so the name stands in for one.
+- The Swap picker lists up to 6 similar lifts until the user types (`similarExercises`): a shared top skill only (ties count), lifts that share a name word other than a setup word such as `barbell` or `seated` first, then by skill-share overlap.
 - A replaced draft does not remount the screen. All per-workout state therefore resets when `sessionId` changes (`useSessionState`): the finish problem, Swap picker, focus, discard and remove confirms, strength views and the `useRecentLiftSessions` scope.
 - Finish waits `FINISH_WINDOW_MS` after the persisted `finishedAt` before the first send (`finishSyncDelayMs`), so tabs and reloads agree and a close in the wait syncs on the next open. Only during the wait the saving view offers Save now and Keep training (a reopen). Back to editing stays `stalled`-only: in `syncing` a send may be in flight and a reopen would race the commit. Only DEV builds honour the `gainscape.finish-window-ms` override (e2e: 0).
 - `finishDraft` runs inside `updateDraft`. It leaves another session or an already finished draft alone. When a load type changed, it returns the draft unfinished with `changedNames`.
@@ -34,7 +35,7 @@ The Train tab at `/`. It logs a workout as an offline-first draft (`../../offlin
 - Back-off chip (`lib/workout/backoff-rules.ts`): the heaviest done, rated working set (ties: latest) gives `e1RM × chart % at RPE − 1`, rounded down to the unit step, on the first not-done working row after it, in place of the Last chip, hidden once the row already holds that weight and reps; fills weight and the top set's reps. Off on any set with a program prescription (the program owns loads), off the RPE chart (reps 1–6) and unless the logged top set is RPE 8–10 (RPE − 1 must stay on the chart, 7–10), and for non-external loads.
 - `lastSetForRow` gives warm-up rows no last value, because `recent_lift_sets` returns working sets only. Done rows never offer the "Last" fill, so one tap cannot overwrite a logged set.
 - Adding an exercise never waits for last-session values. Known values seed the first set. Otherwise `seedUntouchedSet` fills it later, only if it is still untouched.
-- In a superset, the rest timer starts only after the round's last exercise (`restsAfter`). Done moves focus to the next exercise in the round.
+- In a superset, the rest starts only after the round's last exercise (`restsAfter`). Done moves focus to the next exercise in the round.
 - Rest timer:
   - State lives in `../../lib/workout/rest-timer-store.ts`. Re-read it before every write; tabs follow it through the `storage` event.
   - `RestTimerBar` ticks itself every 250 ms so the screen does not re-render.
