@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { RESUME_SCREEN } from '../../lib/platform/route-scroll-rules.ts';
 import { activeWorkoutBar, showsActiveWorkoutBarOn } from '../../lib/workout/active-workout-bar-rules.ts';
 import { useWorkoutDraft } from '../../offline/use-workout-draft.ts';
 import { useRestAlert } from './use-rest-alert.ts';
@@ -30,7 +31,7 @@ function ActiveWorkoutLink({ userId, pathname }: { userId: string; pathname: str
 
   if (bar === null) return null;
   return (
-    <Link to="/" className="active-workout-bar" aria-label={bar.name}>
+    <Link to="/" state={RESUME_SCREEN} className="active-workout-bar" aria-label={bar.name}>
       {bar.kind === 'in-progress' ? (
         <>
           <span className="active-workout-status">

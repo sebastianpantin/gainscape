@@ -1,5 +1,5 @@
 import { expect, test } from './support/fixtures.ts';
-import { register, uniqueUsername } from './support/app.ts';
+import { addExercise, openTab, register, uniqueUsername } from './support/app.ts';
 
 test('opening a tab from the keyboard names the page and focuses the screen heading', async ({ page }) => {
   await register(page, uniqueUsername('nav_focus'));
@@ -39,6 +39,31 @@ test('opening a screen from a scrolled page starts it at the top', async ({ page
 
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('switching tabs mid-workout and back returns to the same place in the workout', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await register(page, uniqueUsername('nav_resume'));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await addExercise(page, 'squat', 'Back Squat');
+  await addExercise(page, 'deadlift', 'Deadlift');
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(scrollY).toBe(400);
+
+  await openTab(page, 'Skills');
+  await expect(page.getByRole('heading', { level: 1, name: 'Skills' })).toBeFocused();
+  expect(await scrollY()).toBe(0);
+
+  await openTab(page, 'Train');
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeFocused();
+  await expect.poll(scrollY).toBe(400);
+
+  await openTab(page, 'Profile');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await page.getByRole('link', { name: /^Back to workout/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeFocused();
+  await expect.poll(scrollY).toBe(400);
 });
 
 test('each Collection tab focuses a heading that names the tab', async ({ page }) => {

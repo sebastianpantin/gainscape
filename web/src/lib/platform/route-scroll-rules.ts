@@ -1,9 +1,21 @@
+import { isRecord } from '@domain/types.ts';
+
 type NavigationKind = 'PUSH' | 'REPLACE' | 'POP';
 
-export function shouldScrollToTop(navigationType: NavigationKind, previousPathname: string, pathname: string): boolean {
-  return navigationType !== 'POP' && previousPathname !== pathname;
+interface Arrival {
+  navigationType: NavigationKind;
+  resumesScreen: boolean;
+  savedForEntry: number | undefined;
+  savedForScreen: number | undefined;
 }
 
-export function restoredScrollY(navigationType: NavigationKind, savedScrollY: number | undefined): number | null {
-  return navigationType === 'POP' && savedScrollY !== undefined ? savedScrollY : null;
+export const RESUME_SCREEN = { resumesScreen: true } as const;
+
+export function resumesScreen(locationState: unknown): boolean {
+  return isRecord(locationState) && locationState.resumesScreen === true;
+}
+
+export function scrollOnArrival(arrival: Arrival): number | null {
+  if (arrival.navigationType === 'POP') return arrival.savedForEntry ?? null;
+  return arrival.resumesScreen ? (arrival.savedForScreen ?? 0) : 0;
 }

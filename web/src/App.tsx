@@ -15,6 +15,7 @@ import { WorkoutScreen } from './features/workout/WorkoutScreen.tsx';
 import { useBroadcastWrites } from './lib/query/writes.ts';
 import { createQueryClient } from './lib/query/query-client.ts';
 import { parseAuthCallback } from './lib/platform/auth-links.ts';
+import { RESUME_SCREEN } from './lib/platform/route-scroll-rules.ts';
 import { activeTabPath } from './lib/platform/tab-rules.ts';
 import { useAuthSession } from './lib/platform/use-auth-session.ts';
 import { useRouteFocusAndTitle } from './lib/platform/use-route-focus.ts';
@@ -138,6 +139,7 @@ function TabBar() {
         <Link
           key={tab.to}
           to={tab.to}
+          state={RESUME_SCREEN}
           className={tab.to === active ? 'tab active' : 'tab'}
           aria-current={tab.to === active ? 'page' : undefined}
         >
