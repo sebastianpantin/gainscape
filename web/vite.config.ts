@@ -13,6 +13,10 @@ const supabaseProxy = {
   '/sb': { target: localSupabaseApi, changeOrigin: true, rewrite: (path: string) => path.replace(/^\/sb/, '') },
 };
 
+const LEFT_OUT_SUPABASE_CLIENTS = fileURLToPath(
+  new URL('./src/lib/platform/left-out-supabase-clients.ts', import.meta.url),
+);
+
 const VENDOR_CHUNKS = [
   {
     name: 'vendor-react',
@@ -37,7 +41,10 @@ function appBuild(): string {
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [react(), ...(process.env.GAINSCAPE_PLAIN_HTTP ? [] : [basicSsl()]), serviceWorkerPlugin()],
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true,
+    alias: { '@supabase/realtime-js': LEFT_OUT_SUPABASE_CLIENTS, '@supabase/storage-js': LEFT_OUT_SUPABASE_CLIENTS },
+  },
   define: { __CHANGELOG__: JSON.stringify(readChangelog()), __APP_BUILD__: JSON.stringify(appBuild()) },
   server: {
     host: true,
