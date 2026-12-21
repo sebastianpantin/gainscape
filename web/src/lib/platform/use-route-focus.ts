@@ -10,6 +10,7 @@ const SCROLL_REACHED_PX = 1;
 const SCROLL_TAKEOVER_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 const entryScroll = new Map<string, number>();
 const screenScroll = new Map<string, number>();
+const screenHeading = new Map<string, string | null>();
 
 function focusRouteTarget(target: HTMLElement): boolean {
   if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
@@ -24,6 +25,10 @@ function hasOpenDialog(): boolean {
 
 function screenOwnsFocus(focused: Element | null): boolean {
   return focused !== null && focused !== document.body && focused.closest('main') !== null;
+}
+
+function headingText(): string | null {
+  return document.querySelector(`${LOADED_SCREEN} h1`)?.textContent ?? null;
 }
 
 function moveFocusToScreen(): () => void {
@@ -46,7 +51,7 @@ function moveFocusToScreen(): () => void {
   return () => cancelAnimationFrame(frame);
 }
 
-function scrollOnceTallEnough(target: number, onSettled: () => void): () => void {
+function scrollOnceTallEnough(target: number, isAnotherScreen: () => boolean, onSettled: () => void): () => void {
   const deadline = performance.now() + SCREEN_WAIT_MS;
   let frame = 0;
   const stop = () => {
@@ -58,6 +63,10 @@ function scrollOnceTallEnough(target: number, onSettled: () => void): () => void
     onSettled();
   };
   const attempt = () => {
+    if (target > 0 && isAnotherScreen()) {
+      window.scrollTo(0, 0);
+      return settle();
+    }
     window.scrollTo(0, target);
     if (Math.abs(window.scrollY - target) <= SCROLL_REACHED_PX || performance.now() >= deadline) return settle();
     frame = requestAnimationFrame(attempt);
@@ -85,11 +94,13 @@ export function useRouteFocusAndTitle(): void {
       if (settling.current) return;
       entryScroll.set(shown.current.key, window.scrollY);
       screenScroll.set(shown.current.pathname, window.scrollY);
+      screenHeading.set(shown.current.pathname, headingText());
     };
     window.addEventListener('scroll', rememberScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', rememberScroll);
       screenScroll.clear();
+      screenHeading.clear();
     };
   }, []);
 
@@ -106,7 +117,15 @@ export function useRouteFocusAndTitle(): void {
     entryScroll.set(key, target);
     screenScroll.set(pathname, target);
     settling.current = true;
-    const stop = scrollOnceTallEnough(target, () => (settling.current = false));
+    const headingWhenLeft = screenHeading.get(pathname) ?? null;
+    const isAnotherScreen = () => {
+      const heading = headingText();
+      if (heading === null || headingWhenLeft === null || heading === headingWhenLeft) return false;
+      entryScroll.set(key, 0);
+      screenScroll.set(pathname, 0);
+      return true;
+    };
+    const stop = scrollOnceTallEnough(target, isAnotherScreen, () => (settling.current = false));
     return () => {
       stop();
       settling.current = false;
