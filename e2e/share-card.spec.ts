@@ -93,6 +93,44 @@ test('a past workout can be shared too, but not while it has unsaved changes', a
   await expect(makePicture).toHaveCount(0);
 });
 
+test('a past workout is not shared with its old XP after a save that could not be refreshed', async ({ page }) => {
+  await stubShareSheet(page, 'shares');
+  await register(page, uniqueUsername('sc_stale'));
+  await logBench(page);
+  await openLatestWorkout(page);
+  const sessionReads = /\/rest\/v1\/sessions\?/;
+
+  await setRow(page, 1)
+    .getByRole('spinbutton', { name: /^Reps, set \d+$/ })
+    .fill('8');
+  await page.route(sessionReads, (route) => route.abort('failed'));
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('alert')).toContainText("Saved, but couldn't refresh the workout.", { timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Share this workout' })).toHaveCount(0);
+
+  await page.unroute(sessionReads);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Share this workout' })).toBeVisible();
+});
+
+test('a picture that cannot be drawn says so, and trying again keeps the focus in the panel', async ({ page }) => {
+  await stubShareSheet(page, 'shares');
+  await page.addInitScript(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback) {
+      HTMLCanvasElement.prototype.toBlob = toBlob;
+      callback(null);
+    };
+  });
+  await register(page, uniqueUsername('sc_fail'));
+  await logBench(page);
+
+  await expect(sharePanel(page).getByRole('alert')).toHaveText("Couldn't draw the picture.");
+  await sharePanel(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(shareButton(page)).toBeEnabled();
+  await expect(sharePanel(page).getByRole('heading', { name: 'Share' })).toBeFocused();
+});
+
 test('a browser that cannot share files saves the picture instead', async ({ page }) => {
   await stubShareSheet(page, 'has no files');
   await register(page, uniqueUsername('sc_save'));
