@@ -1,4 +1,5 @@
-import type { JsonValue, Transaction } from '../db.ts';
+import { readAlone, readTogether, replaceRows, writeTogether } from '../batch.ts';
+import type { JsonValue, SqlFragment, Transaction } from '../db.ts';
 import {
   applyXpGrant,
   type BalanceConfig,
@@ -15,10 +16,12 @@ import {
   type ReplayedSession,
   replayHistory,
   revokedInReplayOrder,
+  type SessionInput,
   type SessionKey,
   type SessionLootCandidate,
   type SessionSummary,
   type SetResult,
+  type SkillXpGrant,
   type StoredSet,
   type StrengthHistoryRow,
 } from '../domain/index.ts';
@@ -28,30 +31,24 @@ import { syncSessionEvents } from './events.ts';
 import { markGarminActivityOfSessionDeleted } from './garmin-activities.ts';
 import { revokeDisqualifiedDrops, rollNewSessionLoot } from './loot.ts';
 import {
-  hasLaterSessions,
-  hasStaleDerivedSessions,
-  loadPriorSkillXpSums,
-  loadRecordHistory,
-  loadReplayableSessions,
-  loadSkillXp,
+  recordHistoryRead,
+  laterSessionsRead,
+  priorSkillXpSumsRead,
+  replayableSessionsRead,
+  skillXpRead,
+  staleDerivedSessionsRead,
 } from './history.ts';
-import { hasLaterQuestGrants, loadQuestGrantsFrom, loadQuestXpBefore } from './quests.ts';
-import { clearRecordCaches, loadRecords, replaceRecordsFor } from './records.ts';
+import { laterQuestGrantsRead, questGrantsFromRead, questXpBeforeRead } from './quests.ts';
+import { bodyweightRepsRead, cardioRecordsRead, clearRecordCaches, recordWrites, repMaxesRead } from './records.ts';
 import { derivedSetColumns, setSkillXpRows } from './set-columns.ts';
-import {
-  markSessionsDerivedAt,
-  sessionExerciseIds,
-  storedSummary,
-  tombstoneSession,
-  writeSummaries,
-} from './sessions.ts';
+import { markSessionsDerivedAt, sessionExerciseIds, summaryRead, summaryWrites, tombstoneSession } from './sessions.ts';
 import {
   clearStrengthCache,
-  loadStrengthHistory,
   type NewestSessionStrength,
-  refreshStrengthCache,
+  newestSessionStrengthWrites,
+  refreshedStrengthWrites,
   storesRepsCapacity,
-  writeStrengthCacheFromNewestSession,
+  strengthHistoryRead,
 } from './strength.ts';
 
 interface ReplayOutcome {
@@ -79,8 +76,13 @@ interface ReplayChanges {
   revokedDrops: RevokedDrop[];
 }
 
+interface SuffixState {
+  suffix: SessionInput[];
+  questGrants: SkillXpGrant[];
+  isOnlyTheNewAnchor: boolean;
+}
+
 interface PriorState {
-  suffixIsOnlyTheAnchor: boolean;
   strength: StrengthHistoryRow[];
   records: RecordState;
   skillXp: Record<string, number>;
@@ -89,29 +91,32 @@ interface PriorState {
 async function loadPriorState(
   tx: Transaction,
   userId: string,
-  { from, anchorIsNew }: ReplayScope,
+  from: SessionKey | null,
+  { isOnlyTheNewAnchor }: SuffixState,
   suffixExerciseIds: readonly string[],
   allTouched: readonly string[],
   catalog: Catalog,
   cfg: BalanceConfig,
 ): Promise<PriorState> {
-  if (from === null) return { suffixIsOnlyTheAnchor: false, strength: [], records: NO_RECORDS, skillXp: {} };
-  const [strength, laterWork] = await Promise.all([
-    loadStrengthHistory(tx, userId, suffixExerciseIds, from, cfg),
-    anchorIsNew ? Promise.all([hasLaterSessions(tx, userId, from), hasLaterQuestGrants(tx, userId, from)]) : null,
-  ]);
-  const suffixIsOnlyTheAnchor = laterWork !== null && !laterWork.includes(true);
-  if (suffixIsOnlyTheAnchor) {
-    const [records, skillXp] = await Promise.all([loadRecords(tx, userId, allTouched), loadSkillXp(tx, userId)]);
-    return { suffixIsOnlyTheAnchor, strength, records, skillXp };
+  if (from === null) return { strength: [], records: NO_RECORDS, skillXp: {} };
+  const strengthRead = strengthHistoryRead(tx, userId, suffixExerciseIds, from, cfg);
+  if (isOnlyTheNewAnchor) {
+    const [strength, repMaxes, bodyweightReps, cardio, skillXp] = await readTogether(tx, [
+      strengthRead,
+      repMaxesRead(tx, userId, allTouched),
+      bodyweightRepsRead(tx, userId, allTouched),
+      cardioRecordsRead(tx, userId, allTouched),
+      skillXpRead(tx, userId),
+    ]);
+    return { strength, records: { repMaxes, bodyweightReps, cardio }, skillXp };
   }
-  const [recordHistory, priorSums, questXp] = await Promise.all([
-    loadRecordHistory(tx, userId, allTouched, from),
-    loadPriorSkillXpSums(tx, userId, from),
-    loadQuestXpBefore(tx, userId, from),
+  const [strength, recordHistory, priorSums, questXp] = await readTogether(tx, [
+    strengthRead,
+    recordHistoryRead(tx, userId, allTouched, from),
+    priorSkillXpSumsRead(tx, userId, from),
+    questXpBeforeRead(tx, userId, from),
   ]);
   return {
-    suffixIsOnlyTheAnchor,
     strength,
     records: recordsFromHistory(recordHistory, catalog, cfg),
     skillXp: priorSkillXp(applyXpGrant(priorSums, questXp, cfg), cfg),
@@ -139,42 +144,62 @@ function newestSessionStrength(
   return { session: anchor.session, exercises, history, candidates };
 }
 
-async function rewriteDerivedSetColumns(tx: Transaction, results: readonly SetResult[]): Promise<void> {
-  if (results.length === 0) return;
+function derivedSetWrites(tx: Transaction, userId: string, results: readonly SetResult[]): SqlFragment[] {
+  if (results.length === 0) return [];
+  const setIds = results.map((result) => result.set.id);
   const derivedRows = results.map((result) => ({ id: result.set.id, ...derivedSetColumns(result) }));
-  await tx`
-    update public.sets as target
-    set rir = derived.rir,
-        rir_source = derived.rir_source,
-        rir_flagged = derived.rir_flagged,
-        e1rm_before_kg = derived.e1rm_before_kg,
-        e1rm_candidate_kg = derived.e1rm_candidate_kg,
-        reps_capacity_candidate = derived.reps_capacity_candidate,
-        effective_reps = derived.effective_reps,
-        xp_awarded = derived.xp_awarded,
-        counted_work_s = derived.counted_work_s,
-        pace_flagged = derived.pace_flagged,
-        updated_at = now()
-    from jsonb_to_recordset(${tx.json(derivedRows as unknown as JsonValue)}) as derived (
-      id uuid,
-      rir numeric,
-      rir_source public.rir_source,
-      rir_flagged boolean,
-      e1rm_before_kg numeric,
-      e1rm_candidate_kg numeric,
-      reps_capacity_candidate int,
-      effective_reps int,
-      xp_awarded int,
-      counted_work_s int,
-      pace_flagged boolean
-    )
-    where target.id = derived.id`;
+  return [
+    tx`
+      update public.sets as target
+      set rir = derived.rir,
+          rir_source = derived.rir_source,
+          rir_flagged = derived.rir_flagged,
+          e1rm_before_kg = derived.e1rm_before_kg,
+          e1rm_candidate_kg = derived.e1rm_candidate_kg,
+          reps_capacity_candidate = derived.reps_capacity_candidate,
+          effective_reps = derived.effective_reps,
+          xp_awarded = derived.xp_awarded,
+          counted_work_s = derived.counted_work_s,
+          pace_flagged = derived.pace_flagged,
+          updated_at = now()
+      from jsonb_to_recordset(${tx.json(derivedRows as unknown as JsonValue)}) as derived (
+        id uuid,
+        rir numeric(3,1),
+        rir_source public.rir_source,
+        rir_flagged boolean,
+        e1rm_before_kg numeric(6,2),
+        e1rm_candidate_kg numeric(6,2),
+        reps_capacity_candidate int,
+        effective_reps int,
+        xp_awarded int,
+        counted_work_s int,
+        pace_flagged boolean
+      )
+      where target.id = derived.id
+        and (target.rir, target.rir_source, target.rir_flagged, target.e1rm_before_kg, target.e1rm_candidate_kg,
+             target.reps_capacity_candidate, target.effective_reps, target.xp_awarded, target.counted_work_s,
+             target.pace_flagged)
+          is distinct from
+            (derived.rir, derived.rir_source, derived.rir_flagged, derived.e1rm_before_kg, derived.e1rm_candidate_kg,
+             derived.reps_capacity_candidate, derived.effective_reps, derived.xp_awarded, derived.counted_work_s,
+             derived.pace_flagged)`,
+    ...replaceRows(tx, {
+      table: 'public.set_skill_xp',
+      key: ['set_id', 'skill_id'],
+      scope: tx`set_id = any(${setIds}::uuid[])`,
+      rows: setSkillXpRows(results, userId),
+    }),
+  ];
 }
 
-async function replaceSkillXp(tx: Transaction, userId: string, skillXp: Readonly<Record<string, number>>) {
-  await tx`delete from public.user_skills where user_id = ${userId}`;
-  const rows = Object.entries(skillXp).map(([skillId, xp]) => ({ user_id: userId, skill_id: skillId, xp }));
-  if (rows.length > 0) await tx`insert into public.user_skills ${tx(rows)}`;
+function skillXpWrites(tx: Transaction, userId: string, skillXp: Readonly<Record<string, number>>): SqlFragment[] {
+  return replaceRows(tx, {
+    table: 'public.user_skills',
+    key: ['user_id', 'skill_id'],
+    scope: tx`user_id = ${userId}`,
+    rows: Object.entries(skillXp).map(([skillId, xp]) => ({ user_id: userId, skill_id: skillId, xp })),
+    touchesUpdatedAt: true,
+  });
 }
 
 async function replaySessions(
@@ -182,19 +207,17 @@ async function replaySessions(
   userId: string,
   scope: ReplayScope,
   replayStart: SessionKey | null,
+  suffixState: SuffixState,
   cfg: BalanceConfig,
 ): Promise<ReplayOutcome> {
   const { from } = scope;
-  const suffix = await loadReplayableSessions(tx, userId, replayStart, cfg);
+  const { suffix, questGrants } = suffixState;
   const suffixExerciseIds = [...new Set(suffix.flatMap((session) => session.sets.map((set) => set.exerciseId)))];
   const touched = [...new Set([...suffixExerciseIds, ...scope.previousExerciseIds])];
   const catalog = scope.knownCatalog
     ? await extendCatalog(tx, userId, scope.knownCatalog, touched)
     : await loadCatalog(tx, userId, touched);
-  const [prior, questGrants] = await Promise.all([
-    loadPriorState(tx, userId, { ...scope, from: replayStart }, suffixExerciseIds, touched, catalog, cfg),
-    loadQuestGrantsFrom(tx, userId, replayStart),
-  ]);
+  const prior = await loadPriorState(tx, userId, replayStart, suffixState, suffixExerciseIds, touched, catalog, cfg);
 
   const replay = replayHistory(
     suffix,
@@ -206,40 +229,34 @@ async function replaySessions(
   );
   const results = replay.sessions.flatMap((entry) => entry.outputs.sets);
 
-  await rewriteDerivedSetColumns(tx, results);
-  const suffixSetIds = results.map((result) => result.set.id);
-  if (suffixSetIds.length > 0) await tx`delete from public.set_skill_xp where set_id = any(${suffixSetIds}::uuid[])`;
-  const xpRows = setSkillXpRows(results, userId);
-  if (xpRows.length > 0) await tx`insert into public.set_skill_xp ${tx(xpRows)}`;
-
-  await replaceSkillXp(tx, userId, replay.finalState.skillXp);
-  await replaceRecordsFor(tx, userId, touched, replay.finalState.records ?? NO_RECORDS);
-  if (prior.suffixIsOnlyTheAnchor) {
-    await writeStrengthCacheFromNewestSession(
-      tx,
-      userId,
-      newestSessionStrength(replay.sessions[0], touched, prior.strength, catalog),
-      cfg,
-    );
-  } else {
-    await refreshStrengthCache(tx, userId, touched, cfg);
+  const summaries = replay.sessions.map((entry) => ({
+    id: entry.session.id,
+    patch: {
+      xpBySkill: entry.outputs.xpBySkill,
+      levelUps: entry.outputs.levelUps,
+      prs: entry.outputs.prs,
+      gearBonusBySkill: entry.outputs.gearBonusBySkill ?? {},
+      challenge: challengeSummary(entry.session.challenge, entry.outputs.challengeVerdict),
+      challengeBonusBySkill: entry.outputs.challengeBonusBySkill ?? {},
+    },
+  }));
+  await writeTogether(tx, [
+    ...derivedSetWrites(tx, userId, results),
+    ...skillXpWrites(tx, userId, replay.finalState.skillXp),
+    ...recordWrites(tx, userId, touched, replay.finalState.records ?? NO_RECORDS),
+    ...summaryWrites(tx, summaries, cfg.version),
+    ...(suffixState.isOnlyTheNewAnchor
+      ? newestSessionStrengthWrites(
+          tx,
+          userId,
+          newestSessionStrength(replay.sessions[0], touched, prior.strength, catalog),
+          cfg,
+        )
+      : []),
+  ]);
+  if (!suffixState.isOnlyTheNewAnchor) {
+    await writeTogether(tx, await refreshedStrengthWrites(tx, userId, touched, cfg));
   }
-
-  await writeSummaries(
-    tx,
-    replay.sessions.map((entry) => ({
-      id: entry.session.id,
-      patch: {
-        xpBySkill: entry.outputs.xpBySkill,
-        levelUps: entry.outputs.levelUps,
-        prs: entry.outputs.prs,
-        gearBonusBySkill: entry.outputs.gearBonusBySkill ?? {},
-        challenge: challengeSummary(entry.session.challenge, entry.outputs.challengeVerdict),
-        challengeBonusBySkill: entry.outputs.challengeBonusBySkill ?? {},
-      },
-    })),
-    cfg.version,
-  );
 
   const requestedSuffix = replay.sessions.filter((entry) => from === null || !isBefore(entry.session, from));
   const replayedSessionIds = requestedSuffix.map((entry) => entry.session.id);
@@ -288,7 +305,10 @@ async function rebuildAndReplay(
 ): Promise<ReplayOutcome> {
   await clearStrengthCache(tx, userId);
   await clearRecordCaches(tx, userId);
-  const outcome = await replaySessions(tx, userId, scope, null, cfg);
+  const suffix = await readAlone(replayableSessionsRead(tx, userId, null, cfg));
+  const questGrants = await readAlone(questGrantsFromRead(tx, userId, null));
+  const everything = { suffix, questGrants, isOnlyTheNewAnchor: false };
+  const outcome = await replaySessions(tx, userId, scope, null, everything, cfg);
   await markSessionsDerivedAt(tx, userId, cfg.version);
   return outcome;
 }
@@ -311,13 +331,20 @@ async function rebuildAndReplayOrRefuse(
 async function replayFrom(
   tx: Transaction,
   userId: string,
-  scope: ReplayScope,
+  scope: ReplayScope & { from: SessionKey },
   cfg: BalanceConfig,
 ): Promise<ReplayOutcome> {
-  if (scope.from !== null && (await hasStaleDerivedSessions(tx, userId, cfg.version))) {
-    return await rebuildAndReplayOrRefuse(tx, userId, scope, cfg);
-  }
-  return await replaySessions(tx, userId, scope, scope.from, cfg);
+  const { from, anchorIsNew } = scope;
+  const [hasStaleSessions, suffix, questGrants, hasLaterSessions, hasLaterQuestGrants] = await readTogether(tx, [
+    staleDerivedSessionsRead(tx, userId, cfg.version),
+    replayableSessionsRead(tx, userId, from, cfg),
+    questGrantsFromRead(tx, userId, from),
+    laterSessionsRead(tx, userId, from),
+    laterQuestGrantsRead(tx, userId, from),
+  ]);
+  if (hasStaleSessions) return await rebuildAndReplayOrRefuse(tx, userId, scope, cfg);
+  const isOnlyTheNewAnchor = anchorIsNew && !hasLaterSessions && !hasLaterQuestGrants;
+  return await replaySessions(tx, userId, scope, from, { suffix, questGrants, isOnlyTheNewAnchor }, cfg);
 }
 
 const NOTHING_PREVIOUS = { previousExerciseIds: [], deletedSessionIds: [], unchangedSetIds: [] };
@@ -372,7 +399,7 @@ export async function deriveEditedSession(
     },
     DEFAULT_BALANCE,
   );
-  return { summary: await storedSummary(tx, key.id), replayedSessionIds, revokedDrops };
+  return { summary: await readAlone(summaryRead(tx, key.id)), replayedSessionIds, revokedDrops };
 }
 
 export async function deleteSessionAndRederive(

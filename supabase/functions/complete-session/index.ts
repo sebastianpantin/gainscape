@@ -1,17 +1,18 @@
+import { readAlone, readTogether } from '../_shared/batch.ts';
 import { sql, type Transaction } from '../_shared/db.ts';
 import { DEFAULT_BALANCE, isNoOpEdit, mergedSummaries, type SessionSummary } from '../_shared/domain/index.ts';
 import { HttpError } from '../_shared/http.ts';
-import { takeRateLimit } from '../_shared/rate-limit.ts';
+import { takeRateLimits } from '../_shared/rate-limit.ts';
 import { serveAuthenticated } from '../_shared/serve-authenticated.ts';
 import { storeNewSession } from '../_shared/stores/new-session.ts';
 import {
-  findSession,
   type InsertedSession,
-  loadStoredSetsById,
   lockUser,
+  sessionRead,
   type SessionTiming,
   type StoredSession,
-  tombstoneOwner,
+  storedSetsRead,
+  tombstoneOwnerRead,
 } from '../_shared/stores/sessions.ts';
 import {
   assertPlausibleTiming,
@@ -23,7 +24,7 @@ import {
 
 async function resubmissionDiffers(tx: Transaction, stored: StoredSession, payload: DayPayload): Promise<boolean> {
   if (payload.sessionRpe !== stored.sessionRpe) return true;
-  const { storedById } = await loadStoredSetsById(tx, payload.id);
+  const { storedById } = await readAlone(storedSetsRead(tx, payload.id));
   return !isNoOpEdit(payload, stored.notes, storedById, DEFAULT_BALANCE);
 }
 
@@ -51,17 +52,18 @@ async function completeDay(
   payload: DayPayload,
   completedAfter: string | null,
 ): Promise<CompleteSessionResponse> {
-  const existing = await findSession(tx, payload.id);
+  const [existing, deletedBy] = await readTogether(tx, [
+    sessionRead(tx, payload.id),
+    tombstoneOwnerRead(tx, payload.id),
+  ]);
   if (existing && existing.userId !== userId) throw new HttpError(409, 'session_id_conflict');
   if (existing) {
     const stored = responseFor(existing, existing, existing.programLinked);
     return (await resubmissionDiffers(tx, existing, payload)) ? { ...stored, storedContentDiffers: true } : stored;
   }
-  const deletedBy = await tombstoneOwner(tx, payload.id);
   if (deletedBy === userId) throw new HttpError(410, 'session_deleted');
   if (deletedBy !== null) throw new HttpError(409, 'session_id_conflict');
-  await takeRateLimit(tx, 'session_create_hour', userId);
-  await takeRateLimit(tx, 'session_create_day', userId);
+  await takeRateLimits(tx, ['session_create_hour', 'session_create_day'], userId);
 
   const now = new Date();
   assertPlausibleTiming(payload, now);
@@ -95,7 +97,7 @@ async function completeSession(userId: string, payload: CompleteSessionPayload):
     }
     const responses: CompleteSessionResponse[] = [];
     for (const day of days) {
-      if ((await tombstoneOwner(tx, day.id)) === userId) continue;
+      if ((await readAlone(tombstoneOwnerRead(tx, day.id))) === userId) continue;
       responses.push(await completeDay(tx, userId, day, responses.at(-1)?.completedAt ?? null));
     }
     if (responses.length === 0) throw new HttpError(410, 'session_deleted');

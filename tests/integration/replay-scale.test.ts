@@ -4,6 +4,10 @@ import { builtInExerciseId, createTestUser, db, rebuildCaches, type TestUser } f
 import { editSession, hard, type SetShape } from './session-support.ts';
 
 const SESSION_COUNT = 2_000;
+const LIFTS_IN_A_LONG_SESSION = 10;
+const RISING_WEIGHTS = 40;
+const CONSTANT_WEIGHT = 1;
+const ROWS_BOUND_ONE_BY_ONE_IN_A_STATEMENT = 65_534 / 4;
 const MINUTES_BETWEEN_SESSIONS = 4;
 const FIRST_SESSION_DAYS_AGO = 6.5;
 const REBUILD_BUDGET_MS = 10_000;
@@ -22,7 +26,11 @@ afterAll(async () => {
   await db.end();
 });
 
-async function seedStaleSessionsInsideEditWindow(userId: string): Promise<void> {
+async function seedStaleSessionsInsideEditWindow(
+  userId: string,
+  exerciseOfEachSet: string[],
+  differentWeights: number,
+): Promise<void> {
   await db.begin(async (tx) => {
     await tx`
       insert into public.sessions
@@ -39,15 +47,14 @@ async function seedStaleSessionsInsideEditWindow(userId: string): Promise<void> 
       insert into public.sets
         (id, session_id, user_id, exercise_id, position, weight_kg, effective_load_kg, reps,
          effort_input_type, effort_value, rir_source, effective_reps, xp_awarded)
-      select gen_random_uuid(), ordered.id, ${userId}, lift.exercise_id, lift.position,
-             60 + (ordered.ordinal % 40) * 1.25, 60 + (ordered.ordinal % 40) * 1.25, 5,
+      select gen_random_uuid(), ordered.id, ${userId}, lift.exercise_id, lift.ordinal - 1,
+             60 + (ordered.ordinal % ${differentWeights}::int) * 1.25, 60 + (ordered.ordinal % ${differentWeights}::int) * 1.25, 5,
              'rir', 2, 'logged', 0, 0
       from (
         select id, row_number() over (order by started_at) as ordinal
         from public.sessions where user_id = ${userId}
       ) as ordered
-      cross join (values (${benchId}::uuid, 0), (${squatId}::uuid, 1), (${benchId}::uuid, 2), (${squatId}::uuid, 3))
-        as lift (exercise_id, position)`;
+      cross join unnest(${exerciseOfEachSet}::uuid[]) with ordinality as lift (exercise_id, ordinal)`;
   });
 }
 
@@ -89,7 +96,7 @@ describe('replay at scale', () => {
     `rebuilds and replays ${SESSION_COUNT} sessions after an edit to the earliest one within budget`,
     async () => {
       const user = await createTestUser();
-      await seedStaleSessionsInsideEditWindow(user.id);
+      await seedStaleSessionsInsideEditWindow(user.id, [benchId, squatId, benchId, squatId], RISING_WEIGHTS);
 
       const rebuildMs = await timeRebuild(user.id);
       const edit = await timeEditOfEarliestSession(user, 2.5);
@@ -104,6 +111,31 @@ describe('replay at scale', () => {
       expect(rebuildMs).toBeLessThan(REBUILD_BUDGET_MS);
       expect(edit.elapsedMs).toBeLessThan(EDIT_BUDGET_MS);
       expect(selfHealingEdit.elapsedMs).toBeLessThan(SELF_HEALING_EDIT_BUDGET_MS);
+    },
+    BENCHMARK_TIMEOUT_MS,
+  );
+
+  it(
+    'rebuilds a user with more skill XP rows than one statement can bind value by value',
+    async () => {
+      const user = await createTestUser();
+      const lifts = await db`
+        select e.id from public.exercises e
+        join public.exercise_skills es on es.exercise_id = e.id
+        where e.owner_user_id is null and e.load_type = 'external' and e.measure = 'reps'
+        group by e.id having count(*) > 1
+        order by e.key limit ${LIFTS_IN_A_LONG_SESSION}`;
+      await seedStaleSessionsInsideEditWindow(
+        user.id,
+        lifts.map((lift) => lift.id),
+        CONSTANT_WEIGHT,
+      );
+
+      expect(await timeRebuild(user.id)).toBeLessThan(REBUILD_BUDGET_MS);
+
+      const [{ rows }] = await db`
+        select count(*)::int as rows from public.set_skill_xp where user_id = ${user.id}`;
+      expect(rows).toBeGreaterThan(ROWS_BOUND_ONE_BY_ONE_IN_A_STATEMENT);
     },
     BENCHMARK_TIMEOUT_MS,
   );

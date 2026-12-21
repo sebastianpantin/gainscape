@@ -22,7 +22,10 @@ The database access layer for the Edge Functions. Each module wraps the SQL for 
 - Thin by design. Any decision (drop qualification, what counts as a PR, XP split) goes in `../domain/` behind a tested pure function.
 - Every function takes an open `Transaction` first; never use the module-level `sql` from `../db.ts` here. The caller opens the transaction and calls `lockUser` first so concurrent syncs for one user serialize and all derived data commits or rolls back together.
 - Stores import each other (`replay.ts` uses most of them, `loot.ts` uses `events.ts`). Do not create a cycle.
-- Derived caches are delete-then-insert for the touched exercises or sets. Guard empty arrays (`if (rows.length > 0)`): postgres.js rejects an empty `tx(rows)` insert.
+- Round trips are the main cost of a write, not SQL time: `db.ts` runs with `prepare: false`, so every parameterised statement is two round trips and `Promise.all` does not pipeline inside a transaction. A store therefore exports a `Read` (`skillXpRead`, ...) or a list of write fragments (`recordWrites`, ...), and the caller sends them as one statement with `readTogether` or `writeTogether` from `../batch.ts`. Use `readAlone` only when nothing else can travel with it.
+- Statements in one `writeTogether` share a snapshot and run in no fixed order: none may read or rewrite a row another one touches. Foreign keys are checked at the end, so parent and child rows may go together.
+- Derived caches go through `replaceRows`, which writes only rows that changed and deletes the missing ones. Bulk rows travel as one JSON parameter (`insertRows`), never as `tx(rows)`: a statement binds at most 65,534 values, which a few years of `set_skill_xp` rows exceed.
+- Join `sets` to `sessions` with a `user_id` filter on both. Without the one on `sets` the planner cannot use `sets_by_user_and_exercise` and may scan every user's sets.
 - Postgres returns `numeric` and `bigint` as strings: convert with `Number(...)` or `nullableNumber`; timestamps through `isoTimestamp`. Keep snake_case to camelCase mapping inside the store.
 - Pass arrays as `${ids as string[]}::uuid[]` with `= any(...)`.
 - SQL strings have no compile-time check against the schema. Names must match `supabase/migrations/`; a new column means a new migration, then `make reset`.
