@@ -1,4 +1,3 @@
-import { MS_PER_DAY } from '@domain/math.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { trendDayText } from '../progress/bodyweight-trend-rules.ts';
@@ -12,7 +11,7 @@ import {
 } from '../progress/weekly-volume-rules.ts';
 import { parsedRows } from '../rows.ts';
 import { type ChartBar } from '../ui/bar-chart-rules.ts';
-import { weekStartIn } from '../ui/date-bucket-rules.ts';
+import { shiftWeek, weekStartIn } from '../ui/date-bucket-rules.ts';
 
 const VOLUME_HISTORY_WEEKS = 12;
 
@@ -38,16 +37,12 @@ export interface MuscleHistory {
   totalSets: number;
 }
 
-const DAYS_PER_WEEK = 7;
-
 function weekTime(weekStart: string): number {
   return Date.parse(`${weekStart}T00:00:00Z`);
 }
 
 export function historyWeeks(thisWeek: string, count = VOLUME_HISTORY_WEEKS): string[] {
-  return Array.from({ length: count }, (_, index) =>
-    new Date(weekTime(thisWeek) - (count - 1 - index) * DAYS_PER_WEEK * MS_PER_DAY).toISOString().slice(0, 10),
-  );
+  return Array.from({ length: count }, (_, index) => shiftWeek(thisWeek, index - count + 1));
 }
 
 function setsByExerciseInWeek(rows: readonly WeeklyExerciseSetRow[], weekStart: string): Map<string, number> {

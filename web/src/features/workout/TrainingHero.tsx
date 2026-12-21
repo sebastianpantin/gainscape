@@ -32,7 +32,12 @@ import { petMoodFrom } from './pet-mood-rules.ts';
 import { useCompanionPet } from './use-companion-pet.ts';
 import { useLastTrainedDate } from './use-last-trained-date.ts';
 import { useSceneGrowth } from './use-scene-growth.ts';
-import { type NearestLevelUp, nearestLevelUp, nearestLevelUpText, nearestLevelUpValueText } from './today-rules.ts';
+import {
+  type NearestLevelUp,
+  nearestLevelUp,
+  nearestLevelUpText,
+  nearestLevelUpValueText,
+} from '../../lib/progress/next-level-rules.ts';
 
 const SCENE_CHARACTER_SIZE = 96;
 const SCENE_CHEST_SIZE = 36;

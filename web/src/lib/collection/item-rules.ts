@@ -222,6 +222,10 @@ export async function queryRarestRecentDrop(client: SupabaseClient, since: strin
   return data === null ? null : toCatalogItem(parsedRow(itemRowSchema, data));
 }
 
+export function dropRank({ rarity, kind }: { rarity: ItemRarity; kind: ItemKind }): number {
+  return ITEM_RARITIES.indexOf(rarity) + (kind === 'pet' ? ITEM_RARITIES.length : 0);
+}
+
 export type Fanfare = Extract<ItemRarity, 'rare' | 'legendary'>;
 
 export function fanfareFor(rarities: readonly ItemRarity[]): Fanfare | null {

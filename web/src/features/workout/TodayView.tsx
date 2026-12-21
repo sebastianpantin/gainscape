@@ -34,6 +34,7 @@ import { ProgramToday } from './ProgramToday.tsx';
 import { ThisWeekCard } from './ThisWeekCard.tsx';
 import { greetingFor } from './today-rules.ts';
 import { ActiveQuestCard, NextLevelCard, TrainingHero } from './TrainingHero.tsx';
+import { WeeklyRecapCard } from './WeeklyRecapCard.tsx';
 import { type useWorkoutStart } from './use-workout-start.ts';
 
 interface TodayViewProps {
@@ -136,6 +137,7 @@ export function TodayView({
       <p className="muted" style={{ textAlign: 'center' }}>
         Freestyle: add exercises as you go.
       </p>
+      <WeeklyRecapCard userId={userId} today={today} trainedDates={trainedDates} />
       <InstallCard userId={userId} />
       {followCardShown && (
         <FollowProgramCard

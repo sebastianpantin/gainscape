@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { MS_PER_DAY } from '@domain/math.ts';
+import { daysBetween } from '../ui/date-bucket-rules.ts';
 import { EXERCISE_MEASURES, MAX_SET_LOAD_KG, measuresRepsCapacity, REP_MAX_SLOT_COUNT } from '@domain/types.ts';
 import { z } from 'zod';
 import { LOAD_TYPES, type LoadType, MODALITIES, type Modality } from '../exercises/catalog-rules.ts';
@@ -183,13 +183,9 @@ export async function removeLiftGoalWith(client: SupabaseClient, exerciseId: str
   if (error) throw error;
 }
 
-function dayNumber(localDate: string): number {
-  return Date.parse(`${localDate}T00:00:00Z`) / MS_PER_DAY;
-}
-
 export function deadlineText(targetDate: string | null, today: string): string | null {
   if (targetDate === null) return null;
-  const days = dayNumber(targetDate) - dayNumber(today);
+  const days = daysBetween(today, targetDate);
   if (days < 0) return 'Overdue';
   if (days === 0) return 'Due today';
   return `${days} ${days === 1 ? 'day' : 'days'} left`;

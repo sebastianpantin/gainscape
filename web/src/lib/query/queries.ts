@@ -57,6 +57,7 @@ import {
 } from '../stats/pr-timeline-rules.ts';
 import { fetchLatestTrainingDate, loadTrainingDaysCacheFirst } from '../stats/training-days.ts';
 import { loadWeeklyExerciseSetsCacheFirst } from '../stats/volume-history.ts';
+import { loadWeeklyRecapCacheFirst } from '../stats/weekly-recap.ts';
 import { REQUEST_TIMEOUT_MS } from '../platform/auth-restore.ts';
 import { allInOrder } from './settle-rules.ts';
 
@@ -389,6 +390,13 @@ export function lootStatsQuery(userId: string) {
   });
 }
 
+export function weeklyRecapQuery(userId: string, weekStart: string) {
+  return queryOptions({
+    queryKey: ['weekly-recap', userId, weekStart] as const,
+    queryFn: ({ signal }) => loadWeeklyRecapCacheFirst(userId, weekStart, signal),
+  });
+}
+
 export function relativeStrengthQuery(userId: string, exerciseId: string) {
   return queryOptions({
     queryKey: ['relative-strength', userId, exerciseId] as const,
@@ -446,6 +454,7 @@ export const EVERY_QUERY = [
   weeklyExerciseSetsQuery,
   recordTimelineQuery,
   lootStatsQuery,
+  weeklyRecapQuery,
   relativeStrengthQuery,
   dotsHistoryQuery,
 ] as const;

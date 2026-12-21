@@ -2,6 +2,7 @@ import { MS_PER_DAY } from '@domain/math.ts';
 
 const ISO_DATE_LENGTH = 10;
 const ISO_MONTH_LENGTH = 7;
+const DAYS_IN_WEEK = 7;
 
 function dayFormat(timeZone: string): Intl.DateTimeFormat {
   const options = { year: 'numeric', month: 'numeric', day: 'numeric' } as const;
@@ -40,8 +41,24 @@ export function weekStartIn(timeZone: string, now: number): string {
   return weekKey(localDateIn(timeZone, now));
 }
 
+export function dayNumber(localDate: string): number {
+  return Date.parse(`${localDate}T00:00:00Z`) / MS_PER_DAY;
+}
+
 export function daysBetween(earlier: string, later: string): number {
-  return Math.round((Date.parse(`${later}T00:00:00Z`) - Date.parse(`${earlier}T00:00:00Z`)) / MS_PER_DAY);
+  return dayNumber(later) - dayNumber(earlier);
+}
+
+export function dayFromNumber(day: number): string {
+  return new Date(day * MS_PER_DAY).toISOString().slice(0, ISO_DATE_LENGTH);
+}
+
+export function shiftDays(localDate: string, delta: number): string {
+  return dayFromNumber(dayNumber(localDate) + delta);
+}
+
+export function shiftWeek(weekStart: string, delta: number): string {
+  return shiftDays(weekStart, delta * DAYS_IN_WEEK);
 }
 
 export function weekKey(localDate: string): string {
@@ -66,4 +83,16 @@ export function daysInMonth(month: string): number {
 
 export function monthTitle(month: string): string {
   return monthStartUtc(month).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+export function weekTitle(weekStart: string): string {
+  const day = (localDate: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(`${localDate}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
+  const sunday = shiftDays(weekStart, DAYS_IN_WEEK - 1);
+  return `${day(weekStart, { day: 'numeric', month: 'short' })} to ${day(sunday, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+
+export function isCalendarDate(text: string): boolean {
+  const time = Date.parse(`${text}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, ISO_DATE_LENGTH) === text;
 }

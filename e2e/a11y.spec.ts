@@ -247,6 +247,7 @@ test.describe('signed-in screens', () => {
       ['/collection/stats', 'Collection: Stats'],
       ['/collection/stats/records', 'Records timeline'],
       ['/collection/stats/strength-level', 'Strength level'],
+      ['/collection/stats/recap/latest', 'Weekly recap'],
       [sessionPath!, null],
       [progressPath!, 'Barbell Bench Press'],
     ]);

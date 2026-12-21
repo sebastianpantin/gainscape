@@ -17,6 +17,7 @@ const SCREEN_TITLES: readonly (readonly [pattern: string, screen: string])[] = [
   ['/collection/stats', 'Stats'],
   ['/collection/stats/records', 'Records timeline'],
   ['/collection/stats/strength-level', 'Strength level'],
+  ['/collection/stats/recap/:week', 'Weekly recap'],
   ['/friends', 'Friends'],
   ['/friends/hiscores', 'Hiscores'],
   ['/friends/:friendId', 'Friend'],

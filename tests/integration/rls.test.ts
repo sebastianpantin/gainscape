@@ -449,6 +449,7 @@ describe('function execution rights', () => {
       'username_available',
       'weekly_exercise_sets',
       'weekly_goal_weeks',
+      'weekly_recap',
       'workout_bodyweights',
     ]);
   });

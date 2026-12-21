@@ -1,6 +1,6 @@
-import { type MonthCompare } from '../../lib/stats/period-compare-rules.ts';
+import { type PeriodCompare } from '../../lib/stats/period-compare-rules.ts';
 
-export function MonthCompareTable({ compare }: { compare: MonthCompare }) {
+export function PeriodCompareTable({ compare }: { compare: PeriodCompare }) {
   return (
     <table className="stats-table">
       <caption className="visually-hidden">
