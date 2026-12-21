@@ -797,32 +797,32 @@ html:has(.finish-bar) {
   z-index: 5;
 }
 
-.finish-bar:has(> .rest-timer) {
+.finish-bar.with-rest-timer {
   flex-flow: row wrap;
   align-items: center;
   padding-block: var(--space-1);
 }
 
-.finish-bar:has(> .rest-timer) > * {
+.finish-bar.with-rest-timer > * {
   flex: 1 1 100%;
 }
 
-.finish-bar:has(> .rest-timer) > .rest-timer {
+.finish-bar.with-rest-timer > .rest-timer {
   position: static;
   flex: 1 1 auto;
 }
 
-.finish-bar:has(> .rest-timer) .rest-progress {
+.finish-bar.with-rest-timer .rest-progress {
   inset: 0 0 auto;
 }
 
-.finish-bar:has(> .rest-timer) > .button.big {
+.finish-bar.with-rest-timer > .button.big {
   flex: 0 1 auto;
   min-height: var(--tap-target);
   font-size: var(--font-size-md);
 }
 
-.finish-bar:has(> .rest-timer) .finish-word {
+.finish-bar.with-rest-timer .finish-word {
   position: absolute;
   width: 1px;
   height: 1px;

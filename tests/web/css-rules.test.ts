@@ -19,6 +19,11 @@ const DISPLAY_FONT_SIZES = ['1.05rem', '1.15rem', '1.6rem', '1.75rem', '1.9rem',
 const COMPOSITED_PROPERTIES = ['opacity', 'transform', 'filter', 'rotate', 'scale', 'translate'];
 const PAINTED_LOOPS_ON_THE_REVEAL = ['legendary-glow'];
 const LAYOUT_PROPERTIES = /\b(?:all|width|height|inset|top|right|bottom|left|margin|padding|inline-size|block-size)\b/;
+const HAS_RULES_CHEAP_WHILE_LOGGING = [
+  "label.row:has(> input[type='checkbox'])",
+  'body:has(.active-workout-bar) .screen',
+  'html:has(.finish-bar)',
+];
 const MAX_CONTROL_BEVELS = 10;
 const MIN_TYPE_STEP_RATIO = 1.08;
 const BEVELLED_SURFACES = new Set([
@@ -284,5 +289,12 @@ describe('stylesheet rules', () => {
     expect(ranges.size).toBe(8);
     for (const [source, range] of ranges)
       expect(range, source).toMatch(source.includes('latin-ext') ? /^U\+0100-02BA,/ : /^U\+0000-00FF,/);
+  });
+
+  it('adds no :has() rule, because one on the finish bar restyled the whole workout on every keystroke', () => {
+    const selectors = areaRules
+      .flatMap(({ rule }) => selectorsOf(rule))
+      .filter((selector) => selector.includes(':has('));
+    expect(selectors.sort()).toEqual([...HAS_RULES_CHEAP_WHILE_LOGGING].sort());
   });
 });
