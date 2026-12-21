@@ -1,6 +1,6 @@
 import { isSessionEditable } from '@domain/edit-window.ts';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { type HistorySession } from '../../lib/history/history-rules.ts';
 import { historyQuery } from '../../lib/query/queries.ts';
@@ -47,7 +47,7 @@ interface SessionItemProps {
   cardRef?: RefObject<HTMLLIElement | null>;
 }
 
-function SessionItem({ session, now, unit, cardRef }: SessionItemProps) {
+const SessionItem = memo(function SessionItem({ session, now, unit, cardRef }: SessionItemProps) {
   const summaryParts = [
     session.historyOnly ? null : `+${formatXp(sessionXp(session.summary))} XP`,
     formatCount(session.setCount, 'set'),
@@ -75,7 +75,7 @@ function SessionItem({ session, now, unit, cardRef }: SessionItemProps) {
       </Link>
     </li>
   );
-}
+});
 
 export function HistoryScreen({ userId }: { userId: string }) {
   const location = useLocation();
