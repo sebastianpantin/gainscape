@@ -31,6 +31,7 @@ import { type DraftSet } from '../../offline/draft-format.ts';
 import tokensCss from '../../styles/tokens.css?raw';
 import { CardioEffortSelector } from '../workout/CardioEffortSelector.tsx';
 import { SetRow } from '../workout/SetRow.tsx';
+import { SampleShareCards } from './SampleShareCards.tsx';
 
 const TOKEN_NAMES = [...tokensCss.matchAll(/(--[a-z0-9-]+):/g)].map((match) => match[1]);
 const COLOR_TOKENS = TOKEN_NAMES.filter((name) => name.startsWith('--color-'));
@@ -387,6 +388,10 @@ export function DesignScreen() {
 
       <GallerySection title="Gym scene">
         <SampleScenes />
+      </GallerySection>
+
+      <GallerySection title="Share card">
+        <SampleShareCards />
       </GallerySection>
 
       <GallerySection title="Chips and tags">

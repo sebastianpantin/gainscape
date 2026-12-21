@@ -230,6 +230,12 @@ describe('shareCardModel', () => {
     expect([model.headline, model.mood]).toEqual([headline, mood]);
   });
 
+  it('puts a pet that just dropped beside the character, and the companion otherwise', () => {
+    const companion = item('fox', { kind: 'pet', icon: 'fox' });
+    expect(shareCardModel(input({ pet: companion })).pet?.icon).toBe('fox');
+    expect(shareCardModel(input({ pet: companion, drops: [drop('pelican')] })).pet?.icon).toBe('pelican');
+  });
+
   it('flexes after something to celebrate, lifts after lifting and stands after cardio only', () => {
     const pose = (changes: Partial<ShareCardInput['summary']>) => shareCardModel(withSummary(changes)).pose;
     expect(pose({ prs: [repMax('bench', 100, 95)] })).toBe('flexing');

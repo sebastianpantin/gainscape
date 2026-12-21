@@ -118,6 +118,7 @@ export function shareCardModel(input: ShareCardInput): ShareCardModel {
   const { summary, localDate, skills, exercises, drops, items, unit, look, pet, scene } = input;
   const best = bestRecord(summary.prs);
   const item = rarestItem(drops, items);
+  const companion = item?.kind === 'pet' ? item : pet;
   const { headline, mood } = momentOf(summary.levelUps, summary.prs.length, item);
   return {
     date: formatSessionDate(localDate),
@@ -150,7 +151,7 @@ export function shareCardModel(input: ShareCardInput): ShareCardModel {
     },
     look,
     pose: poseOf(mood, summary.xpBySkill, skills),
-    pet: pet && { icon: pet.icon, color: colorFor(pet) },
+    pet: companion && { icon: companion.icon, color: colorFor(companion) },
     scene,
   };
 }
