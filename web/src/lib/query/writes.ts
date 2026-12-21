@@ -68,6 +68,7 @@ const ROOTS_CHANGED_BY: Record<Exclude<DataChange, 'account-reset'>, readonly Qu
     'weekly-exercise-sets',
     'record-timeline',
     'loot-stats',
+    'weekly-recap',
     'relative-strength',
     'dots-history',
     'rarest-drop',

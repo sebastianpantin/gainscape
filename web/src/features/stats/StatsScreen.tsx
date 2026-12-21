@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ProblemWithRetry } from '../../components/ScreenProblem.tsx';
 import { ListSkeleton } from '../../components/ScreenSkeleton.tsx';
 import { usePreferences } from '../../lib/profile/preferences.ts';
 import { profileQuery, trainingDaysQuery } from '../../lib/query/queries.ts';
 import { loadedState } from '../../lib/query/query-state-rules.ts';
 import { monthCompare } from '../../lib/stats/period-compare-rules.ts';
+import { LATEST_RECAP_PATH } from '../../lib/stats/weekly-recap-rules.ts';
 import { trainingCalendar } from '../../lib/stats/training-calendar-rules.ts';
 import { localDateIn, monthKey, shiftMonth } from '../../lib/ui/date-bucket-rules.ts';
 import { cacheFirstNotice } from '../../offline/cache-first.ts';
@@ -13,7 +15,7 @@ import { OFFLINE_STATS_NOTICE } from '../../offline/stats-cache.ts';
 import { CollectionTabs } from '../collection/CollectionScreen.tsx';
 import { CollectionHeading } from '../collection/CollectionHeading.tsx';
 import { LootStatsSection } from './LootStatsSection.tsx';
-import { MonthCompareTable } from './MonthCompareTable.tsx';
+import { PeriodCompareTable } from './PeriodCompareTable.tsx';
 import { RecentRecordsSection } from './RecentRecordsSection.tsx';
 import { RelativeStrengthSection } from './RelativeStrengthSection.tsx';
 import { TrainingCalendarTable } from './TrainingCalendarTable.tsx';
@@ -60,9 +62,16 @@ function StatsSections({ userId, timezone, now }: { userId: string; timezone: st
       {loaded.status === 'ready' && (
         <section className="panel stack" aria-labelledby="stats-compare">
           <h2 id="stats-compare">Month compare</h2>
-          <MonthCompareTable compare={monthCompare(month, loaded.data.loaded, unitPref)} />
+          <PeriodCompareTable compare={monthCompare(month, loaded.data.loaded, unitPref)} />
         </section>
       )}
+      <section className="panel stack" aria-labelledby="stats-recap">
+        <h2 id="stats-recap">Weekly recap</h2>
+        <p className="muted">XP, level-ups, records and loot, one finished week at a time.</p>
+        <Link className="button" to={LATEST_RECAP_PATH}>
+          See last week
+        </Link>
+      </section>
       <VolumeHistorySection userId={userId} timezone={timezone} now={now} />
       <RelativeStrengthSection userId={userId} />
       <RecentRecordsSection userId={userId} />

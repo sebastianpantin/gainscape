@@ -2,6 +2,7 @@ import { MS_PER_DAY } from '@domain/math.ts';
 
 const ISO_DATE_LENGTH = 10;
 const ISO_MONTH_LENGTH = 7;
+const DAYS_IN_WEEK = 7;
 
 function dayFormat(timeZone: string): Intl.DateTimeFormat {
   const options = { year: 'numeric', month: 'numeric', day: 'numeric' } as const;
@@ -42,6 +43,22 @@ export function weekStartIn(timeZone: string, now: number): string {
 
 export function daysBetween(earlier: string, later: string): number {
   return Math.round((Date.parse(`${later}T00:00:00Z`) - Date.parse(`${earlier}T00:00:00Z`)) / MS_PER_DAY);
+}
+
+export function dayNumber(localDate: string): number {
+  return Date.parse(`${localDate}T00:00:00Z`) / MS_PER_DAY;
+}
+
+export function dayFromNumber(day: number): string {
+  return new Date(day * MS_PER_DAY).toISOString().slice(0, ISO_DATE_LENGTH);
+}
+
+export function shiftDays(localDate: string, delta: number): string {
+  return dayFromNumber(dayNumber(localDate) + delta);
+}
+
+export function shiftWeek(weekStart: string, delta: number): string {
+  return shiftDays(weekStart, delta * DAYS_IN_WEEK);
 }
 
 export function weekKey(localDate: string): string {

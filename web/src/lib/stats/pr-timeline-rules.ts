@@ -14,7 +14,7 @@ export const RECENT_RECORDS_SHOWN = 5;
 
 export const NO_RECORDS_TEXT = 'No records yet. Beat one of your bests and it shows up here.';
 
-const personalRecordSchema = z.custom<PersonalRecordSummary>(
+export const personalRecordSchema = z.custom<PersonalRecordSummary>(
   (value) => isRecord(value) && typeof value.kind === 'string' && typeof value.exerciseId === 'string',
 );
 

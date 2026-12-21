@@ -7,6 +7,7 @@ const retiredSeenLevels = keyedStore('gainscape.seen-levels.v1.', (raw) => raw !
 
 export const SCENE_STAGE_METRIC = 'scene-stage';
 export const SCENE_EQUIPMENT_METRIC = 'scene-equipment';
+export const RECAP_WEEK_METRIC = 'recap-week';
 
 export function skillXpMetric(skillKey: string): string {
   return `skill-xp.${skillKey}`;

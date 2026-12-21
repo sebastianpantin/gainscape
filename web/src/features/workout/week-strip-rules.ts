@@ -1,11 +1,10 @@
-import { MS_PER_DAY } from '@domain/math.ts';
 import {
   streakText,
   type WeeklyGoalStatus,
   weekProgressText,
   workoutWord,
 } from '../../lib/progress/weekly-goal-rules.ts';
-import { weekKey } from '../../lib/ui/date-bucket-rules.ts';
+import { shiftDays, weekKey } from '../../lib/ui/date-bucket-rules.ts';
 import { streakRiskText } from './today-rules.ts';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
@@ -20,15 +19,11 @@ export interface WeekStripDay {
   isToday: boolean;
 }
 
-function dayAfter(monday: string, days: number): string {
-  return new Date(Date.parse(`${monday}T00:00:00Z`) + days * MS_PER_DAY).toISOString().slice(0, 10);
-}
-
 export function weekStripDays(trainedDates: readonly string[], today: string): WeekStripDay[] {
   const monday = weekKey(today);
   const trained = new Set(trainedDates);
   return DAY_NAMES.map((dayName, index) => {
-    const date = dayAfter(monday, index);
+    const date = shiftDays(monday, index);
     return { date, letter: dayName[0], dayName, trained: trained.has(date), isToday: date === today };
   });
 }

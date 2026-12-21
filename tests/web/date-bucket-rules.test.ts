@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dayFromNumber,
+  dayNumber,
   daysInMonth,
   deviceLocalDate,
   localDateIn,
@@ -7,6 +9,7 @@ import {
   monthKey,
   monthTitle,
   shiftMonth,
+  shiftWeek,
   weekKey,
   weekStartIn,
 } from '../../web/src/lib/ui/date-bucket-rules.ts';
@@ -123,5 +126,19 @@ describe('monthTitle', () => {
   it('names the month and year', () => {
     expect(monthTitle('2026-10')).toBe('October 2026');
     expect(monthTitle('2027-01')).toBe('January 2027');
+  });
+});
+
+describe('shiftWeek', () => {
+  it('moves by whole weeks across a year boundary', () => {
+    expect(shiftWeek('2026-12-28', 1)).toBe('2027-01-04');
+    expect(shiftWeek('2027-01-04', -1)).toBe('2026-12-28');
+  });
+});
+
+describe('dayNumber', () => {
+  it('counts whole days and converts back', () => {
+    expect(dayNumber('2027-01-01') - dayNumber('2026-12-31')).toBe(1);
+    expect(dayFromNumber(dayNumber('2026-12-14'))).toBe('2026-12-14');
   });
 });

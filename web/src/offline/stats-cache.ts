@@ -11,6 +11,7 @@ export const SAVED_STAT_ENTRIES = {
   'weekly-exercise-sets': 1,
   'record-timeline': 1,
   'loot-stats': 1,
+  'weekly-recap': 4,
 } as const;
 
 export type StatFamily = keyof typeof SAVED_STAT_ENTRIES;

@@ -1,5 +1,5 @@
 import type { DropSummary } from '@domain/types.ts';
-import { type CatalogItem, type Fanfare, fanfareFor, ITEM_RARITIES } from '../../lib/collection/item-rules.ts';
+import { type CatalogItem, dropRank, type Fanfare, fanfareFor } from '../../lib/collection/item-rules.ts';
 
 export const LOOT_SEQUENCE_MAX_S = 3.5;
 const LID_OPEN_S = 0.35;
@@ -31,8 +31,7 @@ function beatOf(item: CatalogItem | null): LootBeat {
 }
 
 function rank(item: CatalogItem | null): number {
-  if (item === null) return -1;
-  return ITEM_RARITIES.indexOf(item.rarity) + (item.kind === 'pet' ? ITEM_RARITIES.length : 0);
+  return item === null ? -1 : dropRank(item);
 }
 
 function roundedS(seconds: number): number {

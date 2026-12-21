@@ -48,6 +48,26 @@ export function weeklyGoalStatus(rows: readonly WeeklyGoalWeekRow[]): WeeklyGoal
   };
 }
 
+export interface FinishedGoalWeek {
+  goal: number;
+  sessions: number;
+  met: boolean;
+  streakWeeks: number;
+}
+
+export function finishedGoalWeek(rows: readonly WeeklyGoalWeekRow[], weekStart: string): FinishedGoalWeek | null {
+  const index = rows.findIndex((row) => row.week_start === weekStart);
+  const row = rows[index];
+  if (!row || row.goal === null) return null;
+  const met = isMet(row);
+  return {
+    goal: row.goal,
+    sessions: row.sessions,
+    met,
+    streakWeeks: metWeeksBefore(rows, index) + (met ? 1 : 0),
+  };
+}
+
 export function activeStreakWeeks(status: WeeklyGoalStatus | null | undefined): number {
   return status?.goal != null ? status.streakWeeks : 0;
 }
