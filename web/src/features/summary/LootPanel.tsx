@@ -142,15 +142,20 @@ interface LootPanelProps {
   drops: readonly DropSummary[];
   items: LoadedItems;
   delayS: number;
+  onShown: () => void;
 }
 
-export function LootPanel({ userId, sessionIds, drops, items, delayS }: LootPanelProps) {
+export function LootPanel({ userId, sessionIds, drops, items, delayS, onShown }: LootPanelProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const sequence = Array.isArray(items) ? lootSequence(drops, items) : null;
   const { phase, open } = useLootPlayback(userId, sequence);
   const hasDrops = drops.length > 0;
   const opened = phase !== 'closed';
   const fanfare = opened ? (sequence?.fanfare ?? null) : null;
+
+  useEffect(() => {
+    if (phase === 'shown') onShown();
+  }, [phase, onShown]);
 
   const openLoot = () => {
     markFinishLootOpened(userId, sessionIds);

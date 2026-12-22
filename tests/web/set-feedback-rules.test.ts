@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  dropShownMs,
   feedbackLabel,
   landsRecord,
   SET_DONE_VIBRATION_MS,
@@ -11,10 +12,11 @@ import type { SetPreview } from '../../web/src/features/workout/xp-preview.ts';
 
 const FIVE_REP_MAX = { kind: 'rep_max' as const, reps: 5, loadKg: 100, previousLoadKg: 95 };
 
-interface FeedbackValues extends Omit<SetFeedbackInput, 'preview' | 'record' | 'becameRecord'> {
+interface FeedbackValues extends Omit<SetFeedbackInput, 'preview' | 'record' | 'becameRecord' | 'levelUp'> {
   preview: SetPreview;
   record: PreviewRecord | null;
   becameRecord: boolean;
+  levelUp: string | null;
 }
 
 function input(overrides: Partial<FeedbackValues> = {}): SetFeedbackInput {
@@ -25,6 +27,7 @@ function input(overrides: Partial<FeedbackValues> = {}): SetFeedbackInput {
     preview: { xp: 45, basis: 'logged', estimatedRirForXp: 2 },
     record: null,
     becameRecord: false,
+    levelUp: null,
     vibrate: true,
     sound: true,
     unit: 'kg',
@@ -35,16 +38,35 @@ function input(overrides: Partial<FeedbackValues> = {}): SetFeedbackInput {
     preview: vi.fn(() => values.preview),
     record: vi.fn(() => values.record),
     becameRecord: vi.fn(() => values.becameRecord),
+    levelUp: vi.fn(() => values.levelUp),
   };
 }
 
 describe('setFeedback', () => {
   it('drops the previewed XP and buzzes briefly when a set is marked done', () => {
     expect(setFeedback(input())).toEqual({
-      drop: { xpText: '+~45 XP', record: false, recordGain: null, announcement: 'Set 2 logged, about 45 XP' },
+      drop: {
+        xpText: '+~45 XP',
+        record: false,
+        recordGain: null,
+        levelsUp: false,
+        announcement: 'Set 2 logged, about 45 XP',
+      },
       vibrationMs: SET_DONE_VIBRATION_MS,
       celebratesRecord: false,
     });
+  });
+
+  it('says a predicted level after the XP and the record, and shows that drop longer', () => {
+    const { drop } = setFeedback(input({ levelUp: 'Chest level 22' }));
+    expect(drop).toMatchObject({
+      levelsUp: true,
+      announcement: 'Set 2 logged, about 45 XP. Predicted Chest level 22',
+    });
+    expect(dropShownMs(drop!)).toBeGreaterThan(dropShownMs({ ...drop!, levelsUp: false }));
+    expect(setFeedback(input({ record: FIVE_REP_MAX, levelUp: 'Chest level 22' })).drop?.announcement).toBe(
+      'Set 2 logged, about 45 XP. Predicted new 5 rep max, +5 kg on your best. Predicted Chest level 22',
+    );
   });
 
   it('keeps the plain buzz short', () => {
@@ -57,6 +79,7 @@ describe('setFeedback', () => {
         xpText: '+~45 XP',
         record: true,
         recordGain: '+5 kg',
+        levelsUp: false,
         announcement: 'Set 2 logged, about 45 XP. Predicted new 5 rep max, +5 kg on your best',
       },
       vibrationMs: null,
@@ -136,6 +159,7 @@ describe('setFeedback', () => {
       xpText: null,
       record: false,
       recordGain: null,
+      levelsUp: false,
       announcement: 'Set 2 logged',
     });
   });
@@ -145,6 +169,7 @@ describe('setFeedback', () => {
       xpText: null,
       record: false,
       recordGain: null,
+      levelsUp: false,
       announcement: 'Set 2 logged, warm-up',
     });
   });
@@ -154,6 +179,7 @@ describe('setFeedback', () => {
       xpText: null,
       record: false,
       recordGain: null,
+      levelsUp: false,
       announcement: 'Set 2 logged, no XP',
     });
   });
@@ -194,7 +220,14 @@ describe('setFeedback', () => {
 });
 
 describe('landsRecord', () => {
-  const drop = { xpText: '+~45 XP', record: true, announcement: 'Set 2 logged', setId: 'set-2', key: 1 };
+  const drop = {
+    xpText: '+~45 XP',
+    record: true,
+    levelsUp: false,
+    announcement: 'Set 2 logged',
+    setId: 'set-2',
+    key: 1,
+  };
 
   it('lands only a drop whose record beats a previous best', () => {
     expect(landsRecord({ ...drop, recordGain: '+5 kg' })).toBe(true);

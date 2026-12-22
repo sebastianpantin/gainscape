@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 
 const root = join(import.meta.dirname, '../..');
 const licensesDir = join(root, 'web/public/licenses');
-const mainSource = readFileSync(join(root, 'web/src/main.tsx'), 'utf8');
+const fontFaces = readFileSync(join(root, 'web/src/styles/fonts.css'), 'utf8');
 const licensesPage = readFileSync(join(licensesDir, 'index.html'), 'utf8');
 
 const importedFamilies = [
-  ...new Set([...mainSource.matchAll(/'@fontsource\/([a-z0-9-]+)\//g)].map((match) => match[1])),
+  ...new Set([...fontFaces.matchAll(/'@fontsource\/([a-z0-9-]+)\//g)].map((match) => match[1])),
 ];
 
 describe('font licenses', () => {

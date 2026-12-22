@@ -15,10 +15,34 @@
   filter: drop-shadow(3px 3px 0 var(--color-bevel));
 }
 
+.reveal-skip-dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  z-index: 20;
+  block-size: calc(var(--tap-target) + 2 * var(--space-3));
+  background: var(--color-chrome);
+  border-top: var(--border-width) solid var(--color-outline);
+}
+
+.reveal-stop {
+  scroll-margin-top: var(--space-4);
+  scroll-margin-bottom: calc(
+    var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--tap-target) + 2 * var(--space-3) + var(--space-2)
+  );
+}
+
 .reveal-still .rise,
 .reveal-still .pop,
-.reveal-still .gain-added {
+.reveal-still .gain-added,
+.reveal-still .level-tick-final {
   animation: none;
+}
+
+.reveal-still .gain-before.rolled,
+.reveal-still .gain-roll-track,
+.reveal-still .level-tick-step {
+  display: none;
 }
 
 .loot-chest {
@@ -241,6 +265,57 @@
   animation: gain-fill 0.6s steps(8, end) both;
 }
 
+.gain-before.rolled {
+  animation: gain-spent step-end both;
+}
+
+.gain-roll-track,
+.gain-roll,
+.gain-roll-flash {
+  position: absolute;
+  inset-block: 0;
+}
+
+.gain-roll-track,
+.gain-roll-flash {
+  inset-inline: 0;
+}
+
+.gain-roll {
+  background: var(--color-xp);
+  transform-origin: left center;
+  animation: gain-roll linear both;
+}
+
+.gain-roll-flash {
+  background: var(--color-text);
+  opacity: 0;
+  animation: gain-roll-flash linear both;
+}
+
+.level-tick {
+  display: inline-grid;
+  white-space: nowrap;
+  justify-items: end;
+}
+
+.level-tick > span {
+  grid-area: 1 / 1;
+}
+
+.level-tick-final {
+  animation: level-tick-final 0.35s ease-out both;
+}
+
+.level-tick-step {
+  opacity: 0;
+  animation: level-tick-step linear;
+}
+
+.level-tick-step.first {
+  animation-fill-mode: backwards;
+}
+
 .level-ups {
   background: var(--color-accent);
   color: var(--color-ink);
@@ -301,6 +376,66 @@
   }
   to {
     transform: scaleX(1);
+  }
+}
+
+@keyframes gain-roll {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  75%,
+  99% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes gain-roll-flash {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes gain-spent {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes level-tick-step {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes level-tick-final {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  1% {
+    opacity: 1;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -542,8 +677,28 @@
   z-index: 1;
 }
 
-.takeover-list.wide {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.takeover-list.compact {
+  gap: var(--space-1);
+}
+
+.takeover-list.compact li {
+  padding-block: var(--space-0-5);
+}
+
+.takeover-list.compact .skill-icon svg {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+@media (max-height: 520px) {
+  .takeover-card.summary {
+    width: min(480px, 100%);
+    padding-block: var(--space-2);
+  }
+
+  .takeover-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .takeover-list li {
@@ -564,9 +719,7 @@
 .takeover-entry-name {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--color-text);
 }
 
@@ -821,4 +974,14 @@
   80% {
     transform: translate(3px, 1px);
   }
+}
+
+.share-card {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 270px;
+  block-size: auto;
+  aspect-ratio: 4 / 5;
+  background: var(--color-well);
+  margin-inline: auto;
 }

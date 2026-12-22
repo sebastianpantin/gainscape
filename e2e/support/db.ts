@@ -385,3 +385,11 @@ export async function seedQuestProgress(
     on conflict (user_id, quest_id) do update
       set started_at = excluded.started_at, step_index = excluded.step_index, step_progress = excluded.step_progress`;
 }
+
+export async function setSkillXp(username: string, skillKey: string, xp: number): Promise<void> {
+  await db`
+    insert into public.user_skills (user_id, skill_id, xp)
+    select p.id, s.id, ${xp} from public.profiles p, public.skills s
+    where p.username = ${username} and s.key = ${skillKey}
+    on conflict (user_id, skill_id) do update set xp = excluded.xp`;
+}

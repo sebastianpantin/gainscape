@@ -55,6 +55,7 @@ export function useFinishSync({
 }: FinishSyncOptions): {
   status: FinishStatus;
   holding: boolean;
+  windowMs: number;
   retryNow: () => void;
   saveNow: () => void;
 } {
@@ -116,7 +117,7 @@ export function useFinishSync({
 
   const retryNow = () => setRetryNonce((nonce) => nonce + 1);
   const saveNow = () => setSavedNowFor(windowKey);
-  if (!finishKey) return { status: IDLE, holding: false, retryNow, saveNow };
+  if (!finishKey) return { status: IDLE, holding: false, windowMs, retryNow, saveNow };
   const holding = windowMs > 0 && !skipWindow && windowOverFor !== windowKey;
-  return { status: status?.key === finishKey ? status.status : FIRST_ATTEMPT, holding, retryNow, saveNow };
+  return { status: status?.key === finishKey ? status.status : FIRST_ATTEMPT, holding, windowMs, retryNow, saveNow };
 }

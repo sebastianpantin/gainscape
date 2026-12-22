@@ -8,6 +8,7 @@ import {
   logExercise,
   openTab,
   register,
+  setRow,
   uniqueUsername,
 } from './support/app.ts';
 
@@ -42,6 +43,23 @@ test('the swap picker stays with its exercise when an exercise above it is remov
   await swapPicker(page).fill('deadlift');
   await page.getByRole('button', { name: new RegExp(`^${DEADLIFT}\\b`) }).click();
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([DEADLIFT, SQUAT]);
+});
+
+test('an edit still lands on the set it shows after the exercise above it is removed', async ({ page }) => {
+  await register(page, uniqueUsername('shift'));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await addExercise(page, 'bench', BENCH);
+  const row = await addExercise(page, 'barbell row', ROW);
+  const weight = setRow(row, 1).getByRole('spinbutton', { name: 'Weight in kg, set 1' });
+  await weight.fill('60');
+  await chooseFromMenu(page, BENCH, 'Remove exercise');
+  await expect(exerciseCard(page, BENCH)).toHaveCount(0);
+
+  await setRow(row, 1).getByRole('button', { name: 'Heavier, set 1' }).click();
+  await expect(weight).toHaveValue('62.5');
+  const done = setRow(row, 1).getByRole('button', { name: 'Done set 1' });
+  await done.click();
+  await expect(done).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the swap picker stays on the second of two identical exercises when the first is removed', async ({ page }) => {

@@ -11,11 +11,12 @@ The React 19 PWA and its Vite root. Source lives in `src/`, static assets in `pu
 
 - `vite.config.ts`: root, the `/sb` proxy to the local Supabase API (for both `server` and `preview`; the PWA e2e suite runs on preview), the service worker plugin, the `__CHANGELOG__` and `__APP_BUILD__` defines, and vendor chunk groups.
 - `changelog.yaml`: release history shown in the app, newest first; each entry's `prs` lists covered PR numbers and is kept out of the bundle. The app version is the newest entry (`APP_VERSION`); there is no other version constant.
-- `index.html`, `.env.development`. UI rules: `../docs/design-system.md`; `/design` is DEV-only (`e2e/pages/dev-only.spec.ts`).
+- `index.html`: `#root` ships the loading skeleton `App` renders first, so the page paints before the scripts run (`tests/web/first-paint.test.ts` keeps the two equal). `.env.development`. UI rules: `../docs/design-system.md`; `/design` is DEV-only (`e2e/pages/dev-only.spec.ts`).
 
 ## Rules and gotchas
 
 - `src/zod-config.ts` joins the `vendor-zod` chunk so `jitless` is set as soon as zod loads, before any chunk can trip zod's `new Function` probe against the Pages CSP (`e2e/pages/csp.spec.ts`). Keep it in that chunk group.
+- `resolve.alias` swaps `@supabase/realtime-js` and `@supabase/storage-js` for `src/lib/platform/left-out-supabase-clients.ts`: `supabase-js` always imports both, the app uses neither, and they were 84 kB of the first load. Drop the alias before using a channel or a bucket.
 - `.env.development` holds the local CLI stack's publishable key, the same for every install. `VITE_SUPABASE_URL` stays unset locally, so the client uses the `/sb` proxy. Never commit a hosted URL or key; production values come from the build environment (`../docs/production-auth.md`).
 - `GAINSCAPE_PLAIN_HTTP` skips `@vitejs/plugin-basic-ssl` (PWA e2e serves plain http).
 - `sw.js` exists only after `vite build`; the dev server registers no worker.

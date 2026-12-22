@@ -74,6 +74,10 @@ export function restView(timer: RestTimer | null, now: number): RestView {
   return { kind: 'over', overS: Math.floor(overMs / MS_PER_SECOND) };
 }
 
+export function restOverWindow({ endsAt }: RestTimer): readonly [number, number] {
+  return [endsAt, endsAt + REST_OVER_SHOWN_S * MS_PER_SECOND];
+}
+
 export function restLeftFraction(timer: RestTimer | null, now: number): number | null {
   if (timer?.startedAt == null || timer.endsAt <= timer.startedAt) return null;
   const leftMs = Math.max(0, timer.endsAt - now);
