@@ -56,7 +56,7 @@ export function useWorkoutCommands({
   const [focusSetId, setFocusSetId] = useSessionState<string | null>(sessionId, null);
   const [confirmingDiscard, setConfirmingDiscard] = useSessionState(sessionId, false);
   const [confirmingRemoveKey, setConfirmingRemoveKey] = useSessionState<string | null>(sessionId, null);
-  const { announcement, showDrop, dropOn } = useSetDrop();
+  const { drop, latestDrop, showDrop, dropOn } = useSetDrop();
   const { showToast } = useToast();
   const { focusTarget, focusAfterNextChange } = useFocusAfterRemoval(draft?.exercises ?? null);
 
@@ -177,7 +177,8 @@ export function useWorkoutCommands({
 
   return {
     cardActions,
-    announcement,
+    drop,
+    latestDrop,
     addPicked,
     menuActions,
     swappingKey,

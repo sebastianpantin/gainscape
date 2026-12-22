@@ -1,8 +1,9 @@
+import { SkillIcon } from '../../components/PixelArt.tsx';
 import type { Skill } from '../../lib/exercises/catalog-rules.ts';
 import { cardProfileOf, standingOfView } from '../../lib/profile/profile-view.ts';
 import type { ProfileView } from '../../lib/social/social.ts';
 import { collectionPercent } from '../../lib/collection/collection-rules.ts';
-import { monogramFor, skillLevelsByKey } from '../../lib/progress/standing-rules.ts';
+import { skillLevelsByKey } from '../../lib/progress/standing-rules.ts';
 import { ProfileCard } from './ProfileCard.tsx';
 
 const TOP_SKILL_COUNT = 3;
@@ -34,9 +35,7 @@ export function ProfileWithTopSkills({ skills, profile, headingId, nameIsPageTit
         <ul className="menu-list">
           {topSkills.map(({ skill, progress }) => (
             <li className="row" key={skill.id}>
-              <span className="monogram" aria-hidden="true">
-                {monogramFor(skill.key)}
-              </span>
+              <SkillIcon skillKey={skill.key} />
               <span style={{ flexGrow: 1 }}>{skill.name}</span>
               <span className="skill-level">{progress.level}</span>
             </li>

@@ -17,6 +17,7 @@ import type { UnitPref } from '../../lib/profile/profile-rules.ts';
 import { ExercisePicker } from '../workout/ExercisePicker.tsx';
 
 interface GarminSetGroupsProps {
+  userId: string;
   activityTitle: string;
   groups: readonly GarminSetGroup[];
   decisions: readonly GroupChoice[];
@@ -30,6 +31,7 @@ interface GarminSetGroupsProps {
 }
 
 export function GarminSetGroups({
+  userId,
   activityTitle,
   groups,
   decisions,
@@ -84,6 +86,7 @@ export function GarminSetGroups({
                 </div>
                 {open && (
                   <ExercisePicker
+                    userId={userId}
                     exercises={pickable}
                     placeholder="Search exercises…"
                     onPick={(exercise) => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   enterKeyHintFor,
   fieldAfter,
+  movesTheCaret,
   shownNumberText,
   steppedFieldValue,
   stepDirectionForKey,
@@ -76,5 +77,12 @@ describe('the Enter key of a number field', () => {
     expect(fieldAfter(fields, 'reps')).toBe('seconds');
     expect(fieldAfter(fields, 'seconds')).toBeNull();
     expect(fieldAfter(fields, 'metres')).toBeNull();
+  });
+});
+
+describe('movesTheCaret', () => {
+  it('is true for keys that place the caret and false for typing', () => {
+    expect(['ArrowLeft', 'ArrowUp', 'Home', 'End'].every(movesTheCaret)).toBe(true);
+    expect(['6', ',', 'Backspace', 'Tab', 'Enter'].some(movesTheCaret)).toBe(false);
   });
 });

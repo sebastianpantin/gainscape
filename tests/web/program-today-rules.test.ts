@@ -25,7 +25,6 @@ import {
   skipDayEvent,
   skipDialogTitle,
   skipLabel,
-  startLabel,
 } from '../../web/src/lib/programs/program-today-rules.ts';
 import { factClock, sessionFact, skipDayFact, snapshot } from '../domain/program-fixtures/facts.ts';
 import {
@@ -89,14 +88,6 @@ describe('position labels', () => {
 
   it('labels a cycle position by cycle, week and day name: C2 W3 Day 3', () => {
     expect(positionLabel(FIVE_THREE_ONE, cyclePosition(2, 3, 'deadlift'))).toBe('C2 W3 Day 3');
-  });
-
-  it('labels the start button with the program name and the position: Start: Madcow 5x5 — W1 Day 1', () => {
-    expect(startLabel('Madcow 5x5', MADCOW_5X5, weekDay(1, 'mon'))).toBe('Start: Madcow 5x5 — W1 Day 1');
-  });
-
-  it('labels the 5/3/1 start button: Start: 5/3/1 — C1 W1 Day 2', () => {
-    expect(startLabel('5/3/1', FIVE_THREE_ONE, cyclePosition(1, 1, 'bench'))).toBe('Start: 5/3/1 — C1 W1 Day 2');
   });
 });
 

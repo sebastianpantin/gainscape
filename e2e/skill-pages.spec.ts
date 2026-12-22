@@ -10,9 +10,12 @@ import {
   skillCard,
   uniqueUsername,
 } from './support/app.ts';
+import { setEverySkillXp } from './support/db.ts';
 import { failRequests, restTable } from './support/network.ts';
 
 const RECENT_SETS_FAILED = "Couldn't load your recent sets and exercises for recovery and weekly sets.";
+
+const LEVEL_99_XP = 4_400_000;
 
 const THREE_BENCH_SETS = [
   { weightKg: 60, reps: 5 },
@@ -134,3 +137,27 @@ test('a skill page that cannot load the skills says so under a heading', async (
   await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: '‹ Back', exact: true })).toBeVisible();
 });
+
+for (const width of [320, 360, 390, 412]) {
+  test(`two-digit levels stay inside their skill cards at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    const username = uniqueUsername('skp_fit');
+    await register(page, username);
+    await setEverySkillXp(username, LEVEL_99_XP);
+    await page.reload();
+    await openTab(page, 'Skills');
+    await expect(skillCard(page, 'Shoulders')).toContainText('99');
+
+    const overflowing = await page
+      .getByRole('list', { name: 'Skill levels' })
+      .getByRole('link')
+      .evaluateAll((cards) =>
+        cards.flatMap((card) => {
+          const inside = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+          const level = card.querySelector('.skill-level')!.getBoundingClientRect().right;
+          return level > inside + 0.5 ? [`${card.textContent}: ${level} > ${inside}`] : [];
+        }),
+      );
+    expect(overflowing).toEqual([]);
+  });
+}

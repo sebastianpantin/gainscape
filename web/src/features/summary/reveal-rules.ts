@@ -161,6 +161,11 @@ const LEVEL_UP_BEAT_S = 0.3;
 const RECORDS_BEAT_S = 0.25;
 const RISE_S = 0.4;
 const GAIN_FILL_S = 0.6;
+export const MAX_FULL_ROLLS = 4;
+const FULL_ROLL_S = 0.34;
+const FULL_ROLLS_MAX_S = 1;
+const LAST_ROLL_S = 0.4;
+const FOLLOW_DWELL_S = 1.1;
 const POP_PEAK_MS = 300;
 const SUMMARY_READ_S = 0.6;
 
@@ -209,9 +214,37 @@ export function takeoverKicker(tier: LevelUpTier, count: number): string {
   return count === 1 ? TAKEOVER_KICKERS[tier] : `${count} level ups!`;
 }
 
+export interface BarRoll {
+  level: number;
+  startS: number;
+  lengthS: number;
+}
+
+export interface BarRolls {
+  full: BarRoll[];
+  last: Omit<BarRoll, 'level'>;
+  endS: number;
+}
+
+export function barRolls(startS: number, levelUp: Pick<LevelUp, 'from' | 'to'> | null): BarRolls {
+  const levelsGained = levelUp === null ? 0 : Math.max(0, levelUp.to - levelUp.from);
+  const count = Math.min(levelsGained, MAX_FULL_ROLLS);
+  const fullLengthS = count === 0 ? 0 : Math.min(FULL_ROLL_S, FULL_ROLLS_MAX_S / count);
+  const full = Array.from({ length: count }, (_, index) => ({
+    level: (levelUp?.from ?? 0) + Math.round((index * levelsGained) / count),
+    startS: roundedS(startS + index * fullLengthS),
+    lengthS: roundedS(fullLengthS),
+  }));
+  const last = {
+    startS: roundedS(startS + count * fullLengthS),
+    lengthS: count === 0 ? GAIN_FILL_S : LAST_ROLL_S,
+  };
+  return { full, last, endS: roundedS(last.startS + last.lengthS) };
+}
+
 interface RevealShape {
   skillCount: number;
-  levelUp: { tier: LevelUpTier; count: number } | null;
+  levelUp: { tier: LevelUpTier; count: number; mostLevels: number } | null;
   hasRecords: boolean;
 }
 
@@ -237,7 +270,11 @@ export function revealShape(
   const takeover = levelUpTakeover(summary.levelUps);
   return {
     skillCount: Object.values(summary.xpBySkill).filter((xp) => xp > 0).length,
-    levelUp: takeover && { tier: takeover.tier, count: takeover.entries.length },
+    levelUp: takeover && {
+      tier: takeover.tier,
+      count: takeover.entries.length,
+      mostLevels: Math.max(...takeover.entries.map(({ from, to }) => to - from)),
+    },
     hasRecords: summary.prs.length > 0,
   };
 }
@@ -265,7 +302,7 @@ function roundedS(seconds: number): number {
   return toMs(seconds) / 1000;
 }
 
-function takeoverLengthS({ tier, count }: { tier: LevelUpTier; count: number }): number {
+function takeoverLengthS({ tier, count }: Pick<NonNullable<RevealShape['levelUp']>, 'tier' | 'count'>): number {
   return TAKEOVER_S[tier] + (count > 1 ? SUMMARY_READ_S : 0);
 }
 
@@ -274,7 +311,8 @@ export function revealTimeline({ skillCount, levelUp, hasRecords }: RevealShape)
   const skillDelaysS = Array.from({ length: skillCount }, (_, index) => roundedS(SKILLS_START_S + index * stagger));
   const barDelaysS = skillDelaysS.map((delay) => roundedS(delay + BAR_LAG_S));
   const lastSkillS = skillDelaysS.at(-1);
-  const lastBarEndS = Math.max(0, ...barDelaysS.map((delay) => delay + GAIN_FILL_S));
+  const longestLevelUp = levelUp && { from: 0, to: levelUp.mostLevels };
+  const lastBarEndS = Math.max(0, ...barDelaysS.map((delay) => barRolls(delay, longestLevelUp).endS));
   let cursor = lastSkillS === undefined ? SKILLS_START_S : lastSkillS + SKILL_SETTLE_S;
   let takeover: RevealTakeover | null = null;
   if (levelUp) {
@@ -296,6 +334,43 @@ export function revealTimeline({ skillCount, levelUp, hasRecords }: RevealShape)
     lootDelayS,
     settledAfterMs: toMs(Math.max(lootDelayS + RISE_S, lastBarEndS)),
   };
+}
+
+export type FollowSection = 'levelUps' | 'records' | 'loot';
+
+export interface FollowStop {
+  section: FollowSection;
+  atMs: number;
+}
+
+export function followStops(
+  { levelUpDelayS, recordsDelayS, lootDelayS }: Pick<RevealTimeline, 'levelUpDelayS' | 'recordsDelayS' | 'lootDelayS'>,
+  hasLoot: boolean,
+): FollowStop[] {
+  const shownAtS: [FollowSection, number | null][] = [
+    ['levelUps', levelUpDelayS],
+    ['records', recordsDelayS],
+    ['loot', hasLoot ? lootDelayS : null],
+  ];
+  const stops: FollowStop[] = [];
+  for (const [section, shownAt] of shownAtS) {
+    if (shownAt === null) continue;
+    const previous = stops.at(-1);
+    const dwelledMs = previous === undefined ? 0 : previous.atMs + toMs(FOLLOW_DWELL_S);
+    stops.push({ section, atMs: Math.max(toMs(shownAt + RISE_S), dwelledMs) });
+  }
+  return stops;
+}
+
+interface FollowView {
+  topPx: number;
+  bottomPx: number;
+  clearTopPx: number;
+  clearBottomPx: number;
+}
+
+export function followScrollPx({ topPx, bottomPx, clearTopPx, clearBottomPx }: FollowView): number {
+  return Math.max(0, Math.min(bottomPx - clearBottomPx, topPx - clearTopPx));
 }
 
 export function levelUpCueDelayMs(timeline: Pick<RevealTimeline, 'takeover'>, reducedMotion: boolean): number | null {

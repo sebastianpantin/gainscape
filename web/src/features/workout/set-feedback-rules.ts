@@ -5,6 +5,7 @@ import { previewXpLabel, type SetPreview } from './xp-preview.ts';
 
 export const SET_DONE_VIBRATION_MS: readonly number[] = Object.freeze([12]);
 export const XP_DROP_MS = 900;
+export const LEVEL_UP_DROP_MS = 1900;
 
 export interface SetFeedbackInput {
   label: string;
@@ -13,6 +14,7 @@ export interface SetFeedbackInput {
   preview: () => SetPreview;
   record: () => PreviewRecord | null;
   becameRecord: () => boolean;
+  levelUp: () => string | null;
   vibrate: boolean;
   sound: boolean;
   unit: UnitPref;
@@ -22,6 +24,7 @@ export interface SetDrop {
   xpText: string | null;
   record: boolean;
   recordGain: string | null;
+  levelsUp: boolean;
   announcement: string;
 }
 
@@ -47,14 +50,29 @@ function earnedText(preview: SetPreview): string | null {
   return `about ${formatXp(preview.xp)} XP`;
 }
 
-function setDrop(label: string, preview: SetPreview, record: PreviewRecord | null, unit: UnitPref): SetDrop {
+export function dropShownMs(drop: SetDrop): number {
+  return drop.levelsUp ? LEVEL_UP_DROP_MS : XP_DROP_MS;
+}
+
+function setDrop(
+  label: string,
+  preview: SetPreview,
+  record: PreviewRecord | null,
+  levelUp: string | null,
+  unit: UnitPref,
+): SetDrop {
   const earned = earnedText(preview);
   const logged = earned === null ? `${label} logged` : `${label} logged, ${earned}`;
+  const news = [
+    record === null ? null : recordLandingLabel(record, unit),
+    levelUp === null ? null : `Predicted ${levelUp}`,
+  ].filter((text) => text !== null);
   return {
     xpText: preview.basis === 'unknown' || preview.xp <= 0 ? null : `+${previewXpLabel(preview)} XP`,
     record: record !== null,
     recordGain: record === null ? null : recordGainText(record, unit),
-    announcement: record === null ? logged : `${logged}. ${recordLandingLabel(record, unit)}`,
+    levelsUp: levelUp !== null,
+    announcement: [logged, ...news].join('. '),
   };
 }
 
@@ -64,7 +82,7 @@ export function landsRecord(drop: SetDrop | null): boolean {
 
 export function setFeedback(input: SetFeedbackInput): SetFeedback {
   const logged = !input.wasDone && input.isDone;
-  const drop = logged ? setDrop(input.label, input.preview(), input.record(), input.unit) : null;
+  const drop = logged ? setDrop(input.label, input.preview(), input.record(), input.levelUp(), input.unit) : null;
   if (!input.isDone) return { drop, vibrationMs: null, celebratesRecord: false };
   const anyCue = input.vibrate || input.sound;
   if (anyCue && input.becameRecord()) return { drop, vibrationMs: null, celebratesRecord: true };

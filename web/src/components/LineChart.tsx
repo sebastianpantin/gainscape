@@ -1,9 +1,11 @@
 import {
+  AXIS_LABEL_GAP,
   type ChartFrame,
   chartLayout,
   type ChartSeries,
   chartSummary,
   latestValueText,
+  withAxisLabelRoom,
 } from '../lib/ui/line-chart-rules.ts';
 
 interface LineChartProps {
@@ -14,23 +16,25 @@ interface LineChartProps {
   minYStep?: number;
 }
 
-const FRAME: ChartFrame = { width: 320, height: 180, left: 44, right: 16, top: 12, bottom: 24 };
+const BASE_FRAME: ChartFrame = { width: 320, height: 180, left: 44, right: 16, top: 12, bottom: 24 };
 const DOT_RADIUS = 3;
 
 export function LineChart({ title, series, formatX, formatY, minYStep }: LineChartProps) {
-  const layout = chartLayout(series, FRAME, { minYStep });
+  const yLabels = chartLayout(series, BASE_FRAME, { minYStep }).yTicks.map((tick) => formatY(tick.value));
+  const frame = withAxisLabelRoom(BASE_FRAME, yLabels);
+  const layout = chartLayout(series, frame, { minYStep });
   return (
     <figure className="line-chart">
       <svg
-        viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
+        viewBox={`0 0 ${frame.width} ${frame.height}`}
         role="img"
         aria-label={`${title}. ${chartSummary(series, formatY)}`}
       >
-        {layout.yTicks.map((tick) => (
+        {layout.yTicks.map((tick, index) => (
           <g key={tick.value} className="line-chart-grid">
-            <line x1={FRAME.left} x2={FRAME.width - FRAME.right} y1={tick.y} y2={tick.y} />
-            <text x={FRAME.left - 6} y={tick.y} textAnchor="end" dominantBaseline="middle">
-              {formatY(tick.value)}
+            <line x1={frame.left} x2={frame.width - frame.right} y1={tick.y} y2={tick.y} />
+            <text x={frame.left - AXIS_LABEL_GAP} y={tick.y} textAnchor="end" dominantBaseline="middle">
+              {yLabels[index]}
             </text>
           </g>
         ))}
@@ -39,7 +43,7 @@ export function LineChart({ title, series, formatX, formatY, minYStep }: LineCha
             key={tick.value}
             className="line-chart-axis"
             x={tick.x}
-            y={FRAME.height - 6}
+            y={frame.height - 6}
             textAnchor={layout.xTicks.length === 1 ? 'middle' : index === 0 ? 'start' : 'end'}
           >
             {formatX(tick.value)}

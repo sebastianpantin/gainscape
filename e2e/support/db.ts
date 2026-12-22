@@ -59,6 +59,13 @@ export async function setDisplayName(username: string, displayName: string): Pro
   await db`update public.profiles set display_name = ${displayName} where username = ${username}`;
 }
 
+export async function setEverySkillXp(username: string, xp: number): Promise<void> {
+  await db`
+    insert into public.user_skills (user_id, skill_id, xp)
+    select p.id, s.id, ${xp} from public.profiles p cross join public.skills s where p.username = ${username}
+    on conflict (user_id, skill_id) do update set xp = excluded.xp`;
+}
+
 export async function heightOf(username: string): Promise<number | null> {
   const [row] = await db`
     select pp.height_cm::float as height_cm
@@ -377,4 +384,12 @@ export async function seedQuestProgress(
     where p.username = ${username} and q.key = ${questKey}
     on conflict (user_id, quest_id) do update
       set started_at = excluded.started_at, step_index = excluded.step_index, step_progress = excluded.step_progress`;
+}
+
+export async function setSkillXp(username: string, skillKey: string, xp: number): Promise<void> {
+  await db`
+    insert into public.user_skills (user_id, skill_id, xp)
+    select p.id, s.id, ${xp} from public.profiles p, public.skills s
+    where p.username = ${username} and s.key = ${skillKey}
+    on conflict (user_id, skill_id) do update set xp = excluded.xp`;
 }

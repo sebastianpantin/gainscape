@@ -56,7 +56,7 @@ const ROOTS_CHANGED_BY: Record<Exclude<DataChange, 'account-reset'>, readonly Qu
     'items',
     'loadout',
     'exercise-progress',
-    'last-logged-weights',
+    'last-logged-sets',
     'weekly-goal',
     'lift-goals',
     'bodyweight-trend',

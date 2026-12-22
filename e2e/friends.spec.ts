@@ -171,3 +171,22 @@ test.describe('on a 360 px phone', () => {
     );
   });
 });
+
+test('Hiscores name friends as Friends does, and a friend’s top skills show their icons', async ({ page }) => {
+  const { aliceName, bobName } = await registerWithFriend(page, 'fr_names');
+  await setDisplayName(bobName, 'Bob the Bold');
+  await setDisplayName(aliceName, 'Alice');
+  await page.goto('/friends/hiscores');
+  const ranking = page.getByRole('list', { name: 'Ranked by Total' });
+  await expect(ranking.getByRole('link', { name: `Bob the Bold @${bobName}`, exact: true })).toBeVisible();
+  await expect(ranking.getByRole('link', { name: 'Alice (you)', exact: true })).toBeVisible();
+
+  await openTab(page, 'Friends');
+  await page
+    .getByRole('list', { name: 'Friends list' })
+    .getByRole('link', { name: /^Bob the Bold/ })
+    .click();
+  const topSkills = page.getByRole('region', { name: 'Top skills' });
+  await expect(topSkills.getByRole('listitem')).toHaveCount(3);
+  await expect(topSkills.locator('.skill-icon svg')).toHaveCount(3);
+});

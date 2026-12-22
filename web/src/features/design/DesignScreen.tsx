@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { EmptyState } from '../../components/EmptyState.tsx';
 import { NumberTextField } from '../../components/NumberTextField.tsx';
 import { BUILD_TIERS, CHARACTER_POSES, type CharacterPose } from '../../components/character-sprites.ts';
-import { CharacterFigure, GymScene } from '../../components/PixelArt.tsx';
+import { CharacterFigure, GymScene, PressScene } from '../../components/PixelArt.tsx';
 import { ProblemWithRetry } from '../../components/ScreenProblem.tsx';
 import { ListSkeleton } from '../../components/ScreenSkeleton.tsx';
 import { SegmentedChoice } from '../../components/SegmentedChoice.tsx';
@@ -31,6 +31,7 @@ import { type DraftSet } from '../../offline/draft-format.ts';
 import tokensCss from '../../styles/tokens.css?raw';
 import { CardioEffortSelector } from '../workout/CardioEffortSelector.tsx';
 import { SetRow } from '../workout/SetRow.tsx';
+import { SampleShareCards } from './SampleShareCards.tsx';
 
 const TOKEN_NAMES = [...tokensCss.matchAll(/(--[a-z0-9-]+):/g)].map((match) => match[1]);
 const COLOR_TOKENS = TOKEN_NAMES.filter((name) => name.startsWith('--color-'));
@@ -131,6 +132,19 @@ function SampleCharacters() {
             pose={pose}
           />,
         ])}
+      </div>
+      <div className="row wrap">
+        {[[], sampleLoadout('titan')].map((slots) => (
+          <figure key={slots.length} className="stack design-character">
+            <PressScene
+              look={characterLook(slots, 'green')}
+              lifting
+              clock={{ animationDuration: '5s', animationIterationCount: 'infinite' }}
+              label={characterLabel(slots, 'lifting')}
+            />
+            <figcaption className="muted tiny">The wait after Finish</figcaption>
+          </figure>
+        ))}
       </div>
     </>
   );
@@ -387,6 +401,10 @@ export function DesignScreen() {
 
       <GallerySection title="Gym scene">
         <SampleScenes />
+      </GallerySection>
+
+      <GallerySection title="Share card">
+        <SampleShareCards />
       </GallerySection>
 
       <GallerySection title="Chips and tags">

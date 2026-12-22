@@ -238,7 +238,9 @@ test('the SBD total card shows the estimated and the best lifted total after squ
   const total = page.getByRole('region', { name: 'Relative strength' }).getByRole('region', { name: 'Total' });
   await expect(total.getByText('Estimated total', { exact: true })).toBeVisible();
   await expect(definitionOf(total, 'Estimated total')).toHaveText(/^\d+(\.\d+)? kg$/);
-  await expect(definitionOf(total, 'Best lifted total')).toHaveText(/^300 kg, oldest lift from \d{4}-\d{2}-\d{2}$/);
+  await expect(definitionOf(total, 'Best lifted total')).toHaveText(
+    /^300 kg, oldest lift from \w{3}, \d{1,2} \w{3,4} \d{4}$/,
+  );
   await expect(definitionOf(total, 'Squat')).toHaveText(/estimated, 100 kg heaviest$/);
   await expect(definitionOf(total, 'Bench')).toHaveText(/estimated, 80 kg heaviest$/);
   await expect(definitionOf(total, 'Deadlift')).toHaveText(/estimated, 120 kg heaviest$/);

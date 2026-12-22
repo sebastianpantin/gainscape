@@ -7,7 +7,7 @@ import { ProblemWithRetry } from '../../components/ScreenProblem.tsx';
 import { ListSkeleton } from '../../components/ScreenSkeleton.tsx';
 import { hiscoresQuery, skillsQuery } from '../../lib/query/queries.ts';
 import { loadedState } from '../../lib/query/query-state-rules.ts';
-import { type HiscoreMetric, rankHiscores, skillMetric } from '../../lib/social/social-rules.ts';
+import { friendHandle, type HiscoreMetric, rankHiscores, skillMetric } from '../../lib/social/social-rules.ts';
 import { TermHelp } from '../../components/TermHelp.tsx';
 import { FriendsTabs } from './FriendsTabs.tsx';
 
@@ -56,15 +56,21 @@ export function HiscoresScreen() {
             onPick={setMetric}
           />
           <ol className="panel hiscores" aria-label={`Ranked by ${metricLabel}`}>
-            {ranked.map(({ row, value }, index) => (
-              <li className={row.isSelf ? 'hiscore-row me' : 'hiscore-row'} key={row.userId}>
-                <span className="hiscore-rank">{index + 1}</span>
-                <Link className="hiscore-name" to={row.isSelf ? '/profile' : `/friends/${row.userId}`}>
-                  {row.isSelf ? `${row.username} (you)` : row.username}
-                </Link>
-                <span className="hiscore-value">{metric === 'collection' ? `${value}%` : value}</span>
-              </li>
-            ))}
+            {ranked.map(({ row, value }, index) => {
+              const handle = row.isSelf ? null : friendHandle(row.displayName, row.username);
+              return (
+                <li className={row.isSelf ? 'hiscore-row me' : 'hiscore-row'} key={row.userId}>
+                  <span className="hiscore-rank">{index + 1}</span>
+                  <Link className="hiscore-name" to={row.isSelf ? '/profile' : `/friends/${row.userId}`}>
+                    <span>
+                      {row.isSelf ? `${row.displayName} (you)` : row.displayName}
+                      {handle && <span className="muted"> {handle}</span>}
+                    </span>
+                  </Link>
+                  <span className="hiscore-value">{metric === 'collection' ? `${value}%` : value}</span>
+                </li>
+              );
+            })}
           </ol>
           <p className="muted">Only you and your friends. Hiscores rank levels, never weights.</p>
         </>

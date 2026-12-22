@@ -8,8 +8,10 @@ import {
   searchWords,
 } from '../../lib/exercises/exercise-search-rules.ts';
 import { pickerRowDetail } from '../../lib/progress/skill-map-rules.ts';
+import { useExerciseFamiliarity } from './use-exercise-familiarity.ts';
 
 interface ExercisePickerProps {
+  userId: string;
   exercises: Exercise[];
   onPick: (exercise: Exercise) => void;
   placeholder?: string;
@@ -20,6 +22,7 @@ interface ExercisePickerProps {
 const MAX_MATCHES_SHOWN = 12;
 
 export function ExercisePicker({
+  userId,
   exercises,
   onPick,
   placeholder = 'Add exercise…',
@@ -28,10 +31,11 @@ export function ExercisePicker({
 }: ExercisePickerProps) {
   const [query, setQuery] = useState('');
   const suggestionsHeadingId = useId();
+  const familiarity = useExerciseFamiliarity(userId);
 
   const { shown: matches, hiddenCount } = useMemo(
-    () => exerciseSearchMatches(exercises, query, MAX_MATCHES_SHOWN),
-    [exercises, query],
+    () => exerciseSearchMatches(exercises, query, MAX_MATCHES_SHOWN, familiarity),
+    [exercises, query, familiarity],
   );
 
   const searching = searchWords(query).length > 0;

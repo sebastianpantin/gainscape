@@ -1,5 +1,5 @@
 import { type ChartBar, barChartLayout, barChartSummary } from '../lib/ui/bar-chart-rules.ts';
-import { type ChartFrame } from '../lib/ui/line-chart-rules.ts';
+import { AXIS_LABEL_GAP, type ChartFrame, withAxisLabelRoom } from '../lib/ui/line-chart-rules.ts';
 
 interface BarChartProps {
   title: string;
@@ -8,22 +8,24 @@ interface BarChartProps {
   minYStep?: number;
 }
 
-const FRAME: ChartFrame = { width: 320, height: 180, left: 44, right: 16, top: 12, bottom: 24 };
+const BASE_FRAME: ChartFrame = { width: 320, height: 180, left: 44, right: 16, top: 12, bottom: 24 };
 
 export function BarChart({ title, bars, formatValue, minYStep }: BarChartProps) {
-  const layout = barChartLayout(bars, FRAME, { minYStep });
+  const yLabels = barChartLayout(bars, BASE_FRAME, { minYStep }).yTicks.map((tick) => formatValue(tick.value));
+  const frame = withAxisLabelRoom(BASE_FRAME, yLabels);
+  const layout = barChartLayout(bars, frame, { minYStep });
   return (
     <figure className="line-chart">
       <svg
-        viewBox={`0 0 ${FRAME.width} ${FRAME.height}`}
+        viewBox={`0 0 ${frame.width} ${frame.height}`}
         role="img"
         aria-label={`${title}. ${barChartSummary(bars, formatValue)}`}
       >
-        {layout.yTicks.map((tick) => (
+        {layout.yTicks.map((tick, index) => (
           <g key={tick.value} className="line-chart-grid">
-            <line x1={FRAME.left} x2={FRAME.width - FRAME.right} y1={tick.y} y2={tick.y} />
-            <text x={FRAME.left - 6} y={tick.y} textAnchor="end" dominantBaseline="middle">
-              {formatValue(tick.value)}
+            <line x1={frame.left} x2={frame.width - frame.right} y1={tick.y} y2={tick.y} />
+            <text x={frame.left - AXIS_LABEL_GAP} y={tick.y} textAnchor="end" dominantBaseline="middle">
+              {yLabels[index]}
             </text>
           </g>
         ))}
@@ -35,7 +37,7 @@ export function BarChart({ title, bars, formatValue, minYStep }: BarChartProps) 
             key={index}
             className="line-chart-axis"
             x={axisLabel.x}
-            y={FRAME.height - 6}
+            y={frame.height - 6}
             textAnchor={layout.axisLabels.length === 1 ? 'middle' : index === 0 ? 'start' : 'end'}
           >
             {axisLabel.label}

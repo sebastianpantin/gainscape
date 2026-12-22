@@ -442,6 +442,7 @@ export function ProgramEditor({ userId, creating = false }: ProgramEditorProps) 
             </ol>
             {canAddPlannedExercise(day) ? (
               <ExercisePicker
+                userId={userId}
                 exercises={pickable}
                 onPick={(exercise) =>
                   setDoc(addPlannedExercise(doc, dayIndex, exercise.id, { timed: isTimedHold(exercise) }))

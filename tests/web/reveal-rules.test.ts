@@ -1,13 +1,17 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  barRolls,
   bonusText,
   challengeFailReason,
   challengeHeadline,
   challengeNotAppliedText,
+  followScrollPx,
+  followStops,
   levelUpTakeover,
   levelUpCueDelayMs,
   levelUpTier,
+  MAX_FULL_ROLLS,
   playsReveal,
   questRevealLines,
   REVEAL_MAX_PRE_LOOT_S,
@@ -232,6 +236,8 @@ describe('takeoverKicker', () => {
   });
 });
 
+const LONGEST_ROLLING_START_S = 2.1;
+
 describe('revealTimeline', () => {
   const shapes = fc.record({
     skillCount: fc.integer({ min: 0, max: 40 }),
@@ -239,6 +245,7 @@ describe('revealTimeline', () => {
       fc.record({
         tier: fc.constantFrom('normal' as const, 'milestone' as const, 'max' as const),
         count: fc.integer({ min: 1, max: 10 }),
+        mostLevels: fc.integer({ min: 1, max: 98 }),
       }),
       { nil: null },
     ),
@@ -259,16 +266,24 @@ describe('revealTimeline', () => {
   });
 
   it('takes over the screen once the bars have filled, then brings in level ups, records and the loot', () => {
-    const timeline = revealTimeline({ skillCount: 2, levelUp: { tier: 'normal', count: 1 }, hasRecords: true });
-    expect(timeline.takeover).toEqual({ startS: 0.95, endS: 2.55 });
-    expect(timeline.levelUpDelayS).toBeCloseTo(2.55);
-    expect(timeline.recordsDelayS).toBeCloseTo(2.85);
-    expect(timeline.lootDelayS).toBeCloseTo(3.1);
+    const timeline = revealTimeline({
+      skillCount: 2,
+      levelUp: { tier: 'normal', count: 1, mostLevels: 1 },
+      hasRecords: true,
+    });
+    expect(timeline.takeover).toEqual({ startS: 1.09, endS: 2.69 });
+    expect(timeline.levelUpDelayS).toBeCloseTo(2.69);
+    expect(timeline.recordsDelayS).toBeCloseTo(2.99);
+    expect(timeline.lootDelayS).toBeCloseTo(3.24);
   });
 
   it('holds a milestone longer and level 99 longest', () => {
     const lengthOf = (tier: 'normal' | 'milestone' | 'max') => {
-      const { takeover } = revealTimeline({ skillCount: 1, levelUp: { tier, count: 1 }, hasRecords: false });
+      const { takeover } = revealTimeline({
+        skillCount: 1,
+        levelUp: { tier, count: 1, mostLevels: 1 },
+        hasRecords: false,
+      });
       return takeover === null ? 0 : roundedS(takeover.endS - takeover.startS);
     };
     expect([lengthOf('normal'), lengthOf('milestone'), lengthOf('max')]).toEqual([1.6, 2.2, 3]);
@@ -276,7 +291,11 @@ describe('revealTimeline', () => {
 
   it('gives a summary a little longer to read, however many level ups it lists', () => {
     const lengthFor = (count: number) => {
-      const { takeover } = revealTimeline({ skillCount: 1, levelUp: { tier: 'normal', count }, hasRecords: false });
+      const { takeover } = revealTimeline({
+        skillCount: 1,
+        levelUp: { tier: 'normal', count, mostLevels: 1 },
+        hasRecords: false,
+      });
       return takeover === null ? 0 : roundedS(takeover.endS - takeover.startS);
     };
     expect(lengthFor(2)).toBe(2.2);
@@ -300,8 +319,9 @@ describe('revealTimeline', () => {
       fc.property(shapes, (shape) => {
         const timeline = revealTimeline(shape);
         if (timeline.takeover === null) return;
+        const longest = { from: 1, to: 1 + shape.levelUp!.mostLevels };
         for (const delay of timeline.barDelaysS)
-          expect(delay + 0.6).toBeLessThanOrEqual(timeline.takeover.startS + 1e-9);
+          expect(barRolls(delay, longest).endS).toBeLessThanOrEqual(timeline.takeover.startS + 1e-9);
       }),
     );
   });
@@ -313,7 +333,7 @@ describe('revealTimeline', () => {
         const { takeover } = timeline;
         if (takeover === null) expect(timeline.lootDelayS).toBeLessThanOrEqual(REVEAL_MAX_PRE_LOOT_S);
         else {
-          expect(takeover.startS).toBeLessThanOrEqual(REVEAL_MAX_PRE_LOOT_S);
+          expect(takeover.startS).toBeLessThanOrEqual(LONGEST_ROLLING_START_S);
           expect(takeover.endS - takeover.startS).toBeLessThanOrEqual(4);
           expect(timeline.lootDelayS - takeover.endS).toBeLessThanOrEqual(REVEAL_MAX_PRE_LOOT_S);
         }
@@ -338,6 +358,80 @@ describe('revealTimeline', () => {
   });
 });
 
+describe('barRolls', () => {
+  it('fills once at the old pace without a level up', () => {
+    expect(barRolls(0.2, null)).toEqual({ full: [], last: { startS: 0.2, lengthS: 0.6 }, endS: 0.8 });
+  });
+
+  it('fills the bar once for each level passed, then up to where the XP ended', () => {
+    const rolls = barRolls(0.2, { from: 21, to: 23 });
+    expect(rolls.full).toEqual([
+      { level: 21, startS: 0.2, lengthS: 0.34 },
+      { level: 22, startS: 0.54, lengthS: 0.34 },
+    ]);
+    expect(rolls.last).toEqual({ startS: 0.88, lengthS: 0.4 });
+    expect(rolls.endS).toBe(1.28);
+  });
+
+  it('jumps levels when there are more of them than rolls', () => {
+    expect(barRolls(0, { from: 1, to: 23 }).full.map((roll) => roll.level)).toEqual([1, 7, 12, 18]);
+  });
+
+  it('counts upward in a bounded number of rolls and time, one after the other', () => {
+    const levels = fc.tuple(fc.integer({ min: 1, max: 98 }), fc.integer({ min: 1, max: 98 }));
+    fc.assert(
+      fc.property(levels, ([from, gained]) => {
+        const to = Math.min(99, from + gained);
+        const { full, last, endS } = barRolls(0.65, { from, to });
+        expect(full.length).toBeLessThanOrEqual(MAX_FULL_ROLLS);
+        expect(full[0].level).toBe(from);
+        full.forEach((roll, index) => {
+          const next = full[index + 1];
+          expect(next?.level ?? to).toBeGreaterThan(roll.level);
+          expect((next ?? last).startS).toBeCloseTo(roll.startS + roll.lengthS, 2);
+        });
+        expect(endS - 0.65).toBeLessThanOrEqual(1.41);
+      }),
+    );
+  });
+});
+
+describe('followStops', () => {
+  it('visits each section once it is on screen and stays long enough to read it', () => {
+    const timeline = { levelUpDelayS: 2, recordsDelayS: 2.3, lootDelayS: 2.55 };
+    expect(followStops(timeline, true)).toEqual([
+      { section: 'levelUps', atMs: 2400 },
+      { section: 'records', atMs: 3500 },
+      { section: 'loot', atMs: 4600 },
+    ]);
+  });
+
+  it('leaves out what this workout does not have, an empty loot panel included', () => {
+    expect(followStops({ levelUpDelayS: null, recordsDelayS: 0.6, lootDelayS: 0.85 }, false)).toEqual([
+      { section: 'records', atMs: 1000 },
+    ]);
+    expect(followStops({ levelUpDelayS: null, recordsDelayS: null, lootDelayS: 0.6 }, false)).toEqual([]);
+  });
+});
+
+describe('followScrollPx', () => {
+  const view = { clearTopPx: 16, clearBottomPx: 500 };
+
+  it('scrolls just far enough to show the end of a section', () => {
+    expect(followScrollPx({ ...view, topPx: 400, bottomPx: 640 })).toBe(140);
+  });
+
+  it('stops at the start of a section that is taller than the view', () => {
+    expect(followScrollPx({ ...view, topPx: 400, bottomPx: 2000 })).toBe(384);
+  });
+
+  it('never scrolls for a section in view, nor back up to one above it', () => {
+    expect(followScrollPx({ ...view, topPx: 100, bottomPx: 400 })).toBe(0);
+    expect(followScrollPx({ ...view, topPx: -300, bottomPx: -20 })).toBe(0);
+    expect(followScrollPx({ ...view, topPx: -300, bottomPx: 700 })).toBe(0);
+  });
+});
+
 describe('revealShape', () => {
   const summary = {
     xpBySkill: { chest: 120, arms: 0, shoulders: 40 },
@@ -346,7 +440,11 @@ describe('revealShape', () => {
   };
 
   it('counts the skills that gained XP and notes the level-up cards and records', () => {
-    expect(revealShape(summary)).toEqual({ skillCount: 2, levelUp: { tier: 'normal', count: 1 }, hasRecords: false });
+    expect(revealShape(summary)).toEqual({
+      skillCount: 2,
+      levelUp: { tier: 'normal', count: 1, mostLevels: 1 },
+      hasRecords: false,
+    });
   });
 
   it('has nothing to choreograph for a history-only save or a missing summary', () => {
@@ -357,10 +455,14 @@ describe('revealShape', () => {
 });
 
 describe('levelUpCueDelayMs', () => {
-  const withLevelUps = revealTimeline({ skillCount: 2, levelUp: { tier: 'milestone', count: 2 }, hasRecords: false });
+  const withLevelUps = revealTimeline({
+    skillCount: 2,
+    levelUp: { tier: 'milestone', count: 2, mostLevels: 1 },
+    hasRecords: false,
+  });
 
   it('lands the cue on the peak of the takeover card', () => {
-    expect(levelUpCueDelayMs(withLevelUps, false)).toBe(1250);
+    expect(levelUpCueDelayMs(withLevelUps, false)).toBe(1390);
   });
 
   it('cues at once under reduced motion, where the level up is already on screen', () => {

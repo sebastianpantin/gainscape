@@ -56,10 +56,6 @@ export function positionLabel(definition: ProgramDefinition, position: Position)
   return day ? `${weekLabel(position)} ${day.name}` : weekLabel(position);
 }
 
-export function startLabel(templateName: string, definition: ProgramDefinition, position: Position): string {
-  return `Start: ${templateName} — ${positionLabel(definition, position)}`;
-}
-
 export function dayChoices(definition: ProgramDefinition, cursor: ScheduleCursor): DayChoice[] {
   return availableDays(definition, cursor).map((position, index) => ({
     position,

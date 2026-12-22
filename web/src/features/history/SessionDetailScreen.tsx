@@ -63,6 +63,7 @@ import {
   type SessionEditorChange,
   type SessionProblem,
 } from './session-editor.ts';
+import { PastShareCard } from '../summary/PastShareCard.tsx';
 import { HISTORY_PATH, SessionHeader } from './SessionHeader.tsx';
 import { StoredExerciseList } from './StoredExerciseList.tsx';
 import { BackLink } from '../../components/BackLink.tsx';
@@ -194,7 +195,12 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
             void wrote(queryClient, { change: 'workout-changed' });
             setLoaded(
               (current) =>
-                current && { ...current, session: { ...current.session, revision: saved.revision }, original: saved },
+                current && {
+                  ...current,
+                  session: { ...current.session, revision: saved.revision },
+                  original: saved,
+                  summaryOutdated: true,
+                },
             );
             return setEdit(saved);
           }
@@ -258,6 +264,10 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
       programLabel={programDayLabel(programs, session.programDayId)}
       headingRef={headingRef}
     />
+  );
+
+  const shareCard = !session.historyOnly && !changed && !loaded.summaryOutdated && (
+    <PastShareCard userId={userId} session={session} exercises={loaded.exercises} />
   );
 
   const undoChanges = () => {
@@ -345,6 +355,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
         )}
         <StoredExerciseList exercises={loaded.original.exercises} storedXp={storedXp} unit={unitPref} />
         {session.notes && <p className="panel">{session.notes}</p>}
+        {shareCard}
       </main>
     );
   }
@@ -379,6 +390,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
                   This exercise isn't available. Pick another one or remove its sets.
                 </p>
                 <ExercisePicker
+                  userId={userId}
                   exercises={pickable.filter((candidate) => sameKindOfExercise(candidate, exercise))}
                   placeholder="Replace with…"
                   onPick={(replacement) => {
@@ -477,6 +489,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
         ))}
         {roomForSets ? (
           <ExercisePicker
+            userId={userId}
             exercises={addableExercises(edit, pickable)}
             onPick={(exercise) => setEdit(addEditExercise(edit, exercise))}
           />
@@ -524,6 +537,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
           <p>It goes when you save. Until then, Undo my changes brings it back.</p>
         </ConfirmDialog>
       )}
+      {shareCard}
       <section className="danger-zone">
         <button
           className="button danger-outline"

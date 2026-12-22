@@ -1,6 +1,16 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './support/fixtures.ts';
-import { addExercise, chooseFromMenu, exerciseCard, register, setRow, uniqueUsername } from './support/app.ts';
+import {
+  addExercise,
+  chooseFromMenu,
+  exerciseCard,
+  finishWorkout,
+  logExercise,
+  openTab,
+  register,
+  setRow,
+  uniqueUsername,
+} from './support/app.ts';
 
 const BENCH = 'Barbell Bench Press';
 const ROW = 'Barbell Row';
@@ -209,4 +219,22 @@ test('Enter in the exercise search adds the top match, focuses its card and anno
   await expect(heading).toBeFocused();
   await expect(page.getByRole('status').filter({ hasText: `${topName} added` })).toHaveText(`${topName} added`);
   await expect(search).toHaveValue('');
+});
+
+test('exercise search puts a program staple first, and a lift the lifter logs above it', async ({ page }) => {
+  await register(page, uniqueUsername('search'));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  const search = page.getByLabel('Search exercises');
+  const results = page.getByRole('main').getByRole('listitem').getByRole('button');
+  await search.fill('bench');
+  await expect(results.first()).toHaveAccessibleName(new RegExp(`^${BENCH}\\b`));
+  await search.fill('');
+  await logExercise(page, 'dumbbell bench', 'Dumbbell Bench Press', [{ weightKg: 20, reps: 10 }]);
+  await finishWorkout(page);
+
+  await openTab(page, 'Train');
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await search.fill('bench');
+  await expect(results.first()).toHaveAccessibleName(/^Dumbbell Bench Press\b/);
+  await expect(results.nth(1)).toHaveAccessibleName(new RegExp(`^${BENCH}\\b`));
 });

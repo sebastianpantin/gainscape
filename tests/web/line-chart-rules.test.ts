@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { chartLayout, chartSummary, latestValueText, niceTicks } from '../../web/src/lib/ui/line-chart-rules.ts';
+import {
+  chartLayout,
+  chartSummary,
+  latestValueText,
+  niceTicks,
+  withAxisLabelRoom,
+} from '../../web/src/lib/ui/line-chart-rules.ts';
 
 const FRAME = { width: 200, height: 100, left: 20, right: 10, top: 10, bottom: 20 };
 
@@ -17,6 +23,20 @@ describe('nice ticks', () => {
   it('never steps below the smallest step a whole-number series allows', () => {
     expect(niceTicks(10, 10, 4, 1)).toEqual([9, 10, 11]);
     expect(niceTicks(8, 10, 4, 1)).toEqual([8, 9, 10]);
+  });
+});
+
+describe('room for the axis labels', () => {
+  const chart = { width: 320, height: 180, left: 44, right: 16, top: 12, bottom: 24 };
+  const widestLabelEdge = (label: string) => withAxisLabelRoom(chart, ['50 kg', label]).left - 6 - label.length * 7.2;
+
+  it('keeps short labels on the usual gutter', () => {
+    expect(withAxisLabelRoom(chart, ['1×', '1.5×'])).toEqual(chart);
+    expect(withAxisLabelRoom(chart, [])).toEqual(chart);
+  });
+
+  it('widens the gutter so a three-digit or a pound label with decimals keeps its first digit', () => {
+    for (const label of ['100 kg', '202.5 kg', '1000 lb']) expect(widestLabelEdge(label)).toBeGreaterThanOrEqual(0);
   });
 });
 

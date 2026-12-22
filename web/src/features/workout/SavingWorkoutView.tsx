@@ -4,12 +4,25 @@ import { RATE_LIMITED_CODE } from '../../lib/platform/rate-limit.ts';
 import { type FinishStatus } from '../../offline/finish-retries.ts';
 import { BodyweightPrompt } from './BodyweightPrompt.tsx';
 import { DiscardWorkoutDialog } from './DiscardWorkoutDialog.tsx';
-import { FINISH_HOLD_TEXT, rejectionText, stalledSyncText, syncProblemText } from './workout-rules.ts';
+import { finishProblemSeen, savingStage } from './saving-drumroll-rules.ts';
+import { SavingDrumroll, type SavingDrumrollFacts } from './SavingDrumroll.tsx';
+import {
+  FINISH_HOLD_TEXT,
+  finishSyncDelayMs,
+  rejectionText,
+  stalledSyncText,
+  syncProblemText,
+} from './workout-rules.ts';
+
+const SENDING_TEXT = 'Sending your workout…';
 
 interface SavingWorkoutViewProps {
   deviceNotices: ReactNode;
   finishStatus: FinishStatus;
   holding: boolean;
+  windowMs: number;
+  finishedAt: string;
+  drumroll: SavingDrumrollFacts;
   offline: boolean;
   unit: UnitPref;
   onSaveNow: () => void;
@@ -23,6 +36,9 @@ export function SavingWorkoutView({
   deviceNotices,
   finishStatus,
   holding,
+  windowMs,
+  finishedAt,
+  drumroll,
   offline,
   unit,
   onSaveNow,
@@ -32,27 +48,49 @@ export function SavingWorkoutView({
   onDiscard,
 }: SavingWorkoutViewProps) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const finishChoices = (
+    <>
+      <button className="button primary" type="button" onClick={onSaveNow}>
+        Save now
+      </button>
+      <button className="button" type="button" onClick={onBackToEditing}>
+        Keep training
+      </button>
+    </>
+  );
+  const [leftAtStartMs] = useState(() => finishSyncDelayMs(Date.parse(finishedAt), Date.now(), windowMs));
+  const [offlineAtStart] = useState(offline);
+  const [problemSeen, setProblemSeen] = useState(false);
+  if (!problemSeen && finishProblemSeen(finishStatus)) setProblemSeen(true);
+  const stage = savingStage({ leftAtStartMs, offlineAtStart, problemSeen, holding, status: finishStatus });
   return (
     <main className="screen stack">
       <h1 className="title">Saving workout…</h1>
       {deviceNotices}
-      {holding && (
+      {stage !== 'plain' && (
+        <SavingDrumroll
+          {...drumroll}
+          unit={unit}
+          lifting={stage === 'lifting'}
+          windowMs={windowMs}
+          elapsedAtStartMs={windowMs - leftAtStartMs}
+        >
+          <p role="status">{holding ? FINISH_HOLD_TEXT : SENDING_TEXT}</p>
+          {holding && finishChoices}
+        </SavingDrumroll>
+      )}
+      {stage === 'plain' && holding && (
         <div className="panel stack">
           <p role="status">{FINISH_HOLD_TEXT}</p>
-          <button className="button primary" type="button" onClick={onSaveNow}>
-            Save now
-          </button>
-          <button className="button" type="button" onClick={onBackToEditing}>
-            Keep training
-          </button>
+          {finishChoices}
         </div>
       )}
-      {!holding && finishStatus.kind === 'syncing' && (
+      {stage === 'plain' && !holding && finishStatus.kind === 'syncing' && (
         <div className="panel stack" role="status">
           <p>
             {finishStatus.lastProblem
               ? syncProblemText(finishStatus.lastProblem, finishStatus.waitMs, offline)
-              : 'Sending your workout…'}
+              : SENDING_TEXT}
           </p>
           {finishStatus.lastProblem && finishStatus.lastProblem !== RATE_LIMITED_CODE && (
             <button className="button" type="button" onClick={onRetryNow}>
