@@ -32,6 +32,7 @@ export interface ProfileView {
   trainingFocus: TrainingFocus | null;
   trainingSince: number | null;
   badgeColor: BadgeColor;
+  titleKey: string | null;
   joinedAt: string;
   showWeights: boolean;
   relation: 'self' | 'friend';

@@ -41,6 +41,7 @@ import { type FeedCursor, feedCursor } from '../social/social-rules.ts';
 import { fetchWeeklyGoalStatus } from '../progress/weekly-goal.ts';
 import { fetchLiftGoals } from '../progress/lift-goals.ts';
 import type { ReviewRange } from '../garmin/review-context-rules.ts';
+import { loadDiaryClaimsCacheFirst, loadDiaryFactsCacheFirst } from '../diaries/diaries.ts';
 import { loadQuestsCacheFirst } from '../quests/quests.ts';
 import { type QuestLog } from '../quests/quest-rules.ts';
 import { deviceStorage } from '../platform/keyed-store.ts';
@@ -363,6 +364,20 @@ export function questPointsQuery(userId: string) {
   return queryOptions({ ...questsQuery(userId), select: questPointsOf });
 }
 
+export function diaryClaimsQuery(userId: string) {
+  return queryOptions({
+    queryKey: ['diaries', userId, 'claims'] as const,
+    queryFn: () => loadDiaryClaimsCacheFirst(userId),
+  });
+}
+
+export function diaryFactsQuery(userId: string) {
+  return queryOptions({
+    queryKey: ['diaries', userId, 'facts'] as const,
+    queryFn: () => loadDiaryFactsCacheFirst(userId),
+  });
+}
+
 export function trainingDaysQuery(userId: string, month: string) {
   return queryOptions({
     queryKey: ['training-days', userId, month] as const,
@@ -460,6 +475,8 @@ export const EVERY_QUERY = [
   lastLoggedWeightsQuery,
   questsQuery,
   questPointsQuery,
+  diaryClaimsQuery,
+  diaryFactsQuery,
   trainingDaysQuery,
   lastWorkoutDateQuery,
   weeklyExerciseSetsQuery,

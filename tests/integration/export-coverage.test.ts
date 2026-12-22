@@ -12,6 +12,7 @@ const SECTION_OF_USER_TABLE: Record<string, string> = {
   crafts: 'crafts',
   deleted_sessions: 'deletedSessions',
   drop_luck: 'dropLuck',
+  diary_claims: 'diaryClaims',
   drops: 'drops',
   events: 'events',
   exercise_maxes: 'exerciseMaxes',
@@ -46,6 +47,7 @@ const NOT_EXPORTED_USER_TABLES: Record<string, string> = {};
 
 const SECTION_OF_CHILD_TABLE: Record<string, string> = {
   exercise_skills: 'customExercises',
+  profiles: 'profile',
   program_day_exercises: 'programs',
   program_days: 'programs',
   program_enrollment_events: 'programEnrollmentEvents',

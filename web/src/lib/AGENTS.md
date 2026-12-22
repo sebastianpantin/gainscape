@@ -22,7 +22,7 @@ Files are grouped by area. A `-rules.ts` file sits in the same folder as its I/O
 - `profile/`: profile and its view, account actions, preferences and onboarding.
 - `social/`: friends, feed and hiscores.
 - `stats/`: the Stats screen's aggregate RPC reads (cache-first via `../offline/stats-cache.ts`) and their rules, one pair per section of `../features/stats/AGENTS.md`.
-- `quests/`: the quest log (cache-first), `start-quest` and `quest-rules.ts` (board, step and requirement text, start errors).
+- `quests/` and `diaries/`: the quest log and the diaries (both cache-first), their Edge Function calls and texts.
 - `garmin/`: Import from a Garmin file: the FIT reader, the Import review rules and the `import-activities` call.
 - `ui/`: pure helpers behind shared components (number field, count-up, charts, toast, term help, week and month keys) and `glossary.ts`.
 - The root keeps only small cross-cutting helpers: `format.ts`, `units.ts`, `names.ts`, `error-text.ts`, `json-rules.ts`, `rows.ts`, `reorder.ts`, `parsed.ts`.

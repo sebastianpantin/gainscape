@@ -10,7 +10,7 @@ async function exportFor(userId: string) {
   return await sql.begin('isolation level repeatable read read only', async (tx) => {
     const [account] = await tx`select email, created_at from auth.users where id = ${userId}`;
     const [profile] = await tx`
-      select username, display_name, bio, training_focus, training_since, badge_color, show_weights, show_bodyweight,
+      select username, display_name, bio, training_focus, training_since, badge_color, title_key, show_weights, show_bodyweight,
              created_at, updated_at
       from public.profiles where id = ${userId}`;
     if (!profile) throw new HttpError(404, 'profile_not_found');
@@ -97,6 +97,8 @@ async function exportFor(userId: string) {
          where x.user_id = c.user_id and x.quest_id = c.quest_id), '{}'::json) as xp
       from public.quest_completions c join public.quests q on q.id = c.quest_id
       where c.user_id = ${userId} order by c.completed_at, q.key`;
+    const diaryClaims = await tx`
+      select title_key, claimed_at from public.diary_claims where user_id = ${userId} order by claimed_at, title_key`;
     const events = await tx`select * from public.events where user_id = ${userId} order by occurred_at, id`;
     const friendships = await tx`
       select case when f.requester_id = ${userId} then f.addressee_id else f.requester_id end as "otherUserId",
@@ -148,6 +150,7 @@ async function exportFor(userId: string) {
       userLoadout,
       crafts,
       quests: { inProgress: questProgress, completed: questCompletions },
+      diaryClaims,
       events,
       friendships,
       reactionsGiven,

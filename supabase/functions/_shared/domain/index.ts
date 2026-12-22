@@ -27,6 +27,18 @@ export * from './gear.ts';
 export * from './challenges.ts';
 export * from './events.ts';
 export * from './quests.ts';
+export { DIARIES, DIARY_TIERS, type DiaryGoal, type DiaryTask, type DiaryTier } from './diary-catalog.ts';
+export {
+  claimableTitles,
+  claimedTierCounts,
+  type DiaryFacts,
+  diaryTaskProgress,
+  type DiaryTaskProgress,
+  type DiaryTitle,
+  diaryTitle,
+  DIARY_TITLES,
+  missingDiaryTasks,
+} from './diaries.ts';
 export * from './garmin-import.ts';
 export * from './garmin-strength.ts';
 export { KG_PER_LB, kgToUnit, shownWeight, unitToKg, type WeightUnit } from './units.ts';

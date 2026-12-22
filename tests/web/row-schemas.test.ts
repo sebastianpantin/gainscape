@@ -22,6 +22,7 @@ import {
 import { queryRecentSets } from '../../web/src/lib/progress/recovery-rules.ts';
 import { goalRepMaxRowSchema, liftGoalRowSchema } from '../../web/src/lib/progress/lift-goal-rules.ts';
 import { weeklyGoalWeekRowSchema } from '../../web/src/lib/progress/weekly-goal-rules.ts';
+import { diaryClaimRowSchema } from '../../web/src/lib/diaries/diary-rules.ts';
 import {
   questCompletionRowSchema,
   questProgressRowSchema,
@@ -283,6 +284,12 @@ const CASES: SchemaCase[] = [
     schema: questCompletionRowSchema,
     row: { quest_id: ID, completed_at: '2026-10-01', quest_points: 2 },
     broken: { completed_at: 1 },
+  },
+  {
+    name: 'diary claim',
+    schema: diaryClaimRowSchema,
+    row: { title_key: 'iron_easy' },
+    broken: { title_key: null },
   },
 ];
 

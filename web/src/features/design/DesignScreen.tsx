@@ -177,6 +177,7 @@ function SampleScenes() {
     recordDates: SAMPLE_RECORD_DATES,
     questPoints: PENNANT_QUEST_POINTS[PENNANT_QUEST_POINTS.length - 1],
     streakWeeks: 12,
+    diaryTiers: [4, 3, 2, 1],
     skillLevels: sampleSkillLevels(SCENE_EQUIPMENT),
     today: SAMPLE_SCENE_TODAY,
   };
@@ -190,6 +191,7 @@ function SampleScenes() {
             recordDates: SAMPLE_RECORD_DATES.slice(SAMPLE_RECORD_DATES.length - index),
             questPoints: index * index,
             streakWeeks: index * 3,
+            diaryTiers: [index, 0, 0, 0],
             skillLevels: sampleSkillLevels(SCENE_EQUIPMENT.slice(0, index * 2)),
             today: SAMPLE_SCENE_TODAY,
             hour: 12,

@@ -311,6 +311,11 @@ const SCREENS_THAT_RETRY_A_FAILED_LOAD: {
   },
   { path: '/skills/chest', heading: 'Skill', loaded: (page) => page.getByRole('heading', { name: 'Chest', level: 1 }) },
   { path: '/skills/quests', heading: 'Quests', loaded: (page) => page.getByRole('heading', { level: 2 }).first() },
+  {
+    path: '/skills/diaries',
+    heading: 'Diaries',
+    loaded: (page) => page.getByRole('region', { name: 'Iron Diary' }),
+  },
   { path: '/profile', heading: 'Profile', loaded: (page) => page.getByRole('link', { name: 'Edit profile' }) },
   {
     path: '/collection',

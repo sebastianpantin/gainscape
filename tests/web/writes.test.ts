@@ -51,6 +51,7 @@ const ONE_WRITE_OF_EACH_KIND: Record<Write['change'], Write> = {
   'lift-goals-saved': { change: 'lift-goals-saved' },
   'pins-changed': { change: 'pins-changed', userId: USER_ID },
   'quest-started': { change: 'quest-started' },
+  'title-claimed': { change: 'title-claimed' },
   'programs-changed': { change: 'programs-changed', userId: USER_ID },
   'program-published': { change: 'program-published', userId: USER_ID },
   'friend-removed': { change: 'friend-removed', friendId: FRIEND_ID },

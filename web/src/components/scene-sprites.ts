@@ -361,6 +361,26 @@ function pennants(count: number): Pixel[] {
   ];
 }
 
+const BOOK_SHELF = { left: 128, top: 7, bookWidth: 2 };
+const BOOK_COVERS = [PLATE_RED, XP, RARE, GOLD] as const;
+const FULL_BOOK_TIERS = 4;
+
+function diaryBooks(tiersOfEach: readonly number[]): Pixel[] {
+  if (tiersOfEach.every((tiers) => tiers === 0)) return [];
+  const { left, top, bookWidth } = BOOK_SHELF;
+  return [
+    rect(left, top, BOOK_COVERS.length * bookWidth, 1, WOOD),
+    ...BOOK_COVERS.flatMap((cover, index) => {
+      const tiers = tiersOfEach[index] ?? 0;
+      if (tiers === 0) return [];
+      const x = left + index * bookWidth;
+      const height = tiers + 2;
+      const spine = [rect(x, top - height, bookWidth, height, cover), rect(x + 1, top - height, 1, height, INK, 0.35)];
+      return tiers >= FULL_BOOK_TIERS ? [...spine, rect(x, top - 2, bookWidth, 1, CLOUD)] : spine;
+    }),
+  ];
+}
+
 const ROPE_KNOT_TOP = 13;
 const ROPE_TWIST_ROWS = 3;
 
@@ -467,6 +487,7 @@ function stillPixels(scene: Scene | null): Pixel[] {
     if (has('wall-plates')) pixels.push(...wallPlates());
     pixels.push(
       ...pennants(scene.pennants),
+      ...diaryBooks(scene.diaryBooks),
       ...trophies(scene.trophies),
       ...rack(),
       ...equipment(scene.equipment),

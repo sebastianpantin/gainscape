@@ -20,6 +20,7 @@ const scene = sceneFor({
   recordDates: ['2026-12-21'],
   questPoints: 21,
   streakWeeks: 12,
+  diaryTiers: [],
   skillLevels: { chest: 40, back: 40, endurance: 40 },
   today: '2026-12-21',
   hour: 22,

@@ -60,6 +60,7 @@ describe('staleTimeFor', () => {
   it('keeps the reads only Train home adds fresh for longer, since a change on this device invalidates them', () => {
     expect(HOME_FRESH_FOR_MS).toBeGreaterThan(FRESH_FOR_MS);
     expect([...HOME_QUERY_ROOTS].sort()).toEqual([
+      'diaries',
       'last-workout-date',
       'loadout',
       'quests',

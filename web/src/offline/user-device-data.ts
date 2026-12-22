@@ -21,6 +21,7 @@ import { forgetDraftOnDevice } from './local-drafts.ts';
 import { profileCache } from './profile-cache.ts';
 import { eraseStoredEnrollment } from './enrollment-store.ts';
 import { programListCache } from './program-list-cache.ts';
+import { diaryClaimsCache, diaryFactsCache } from './diaries-cache.ts';
 import { questsCache } from './quests-cache.ts';
 import { standingCache } from './standing-cache.ts';
 import { weeklyGoalCache } from './weekly-goal-cache.ts';
@@ -45,6 +46,8 @@ export async function forgetUserProgressData(device: UserDevice, userId: string)
   profileCache.forget(storage, userId);
   collectionCache.forget(storage, userId);
   questsCache.forget(storage, userId);
+  diaryClaimsCache.forget(storage, userId);
+  diaryFactsCache.forget(storage, userId);
   forgetStatsCache(storage, userId);
   weeklyGoalCache.forget(storage, userId);
   forgetSessionBaseline(storage, userId);

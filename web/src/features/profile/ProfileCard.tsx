@@ -1,3 +1,4 @@
+import { diaryTitle } from '@domain/index.ts';
 import { type SkillLevels } from '../../lib/progress/standing-rules.ts';
 import { BADGE_COLORS, type BadgeColor, initialsFor, TRAINING_FOCUS_LABELS } from '../../lib/profile/profile.ts';
 import type { CardProfile } from '../../lib/profile/profile-view.ts';
@@ -72,6 +73,7 @@ export function ProfileCard({
   skillLevels,
   nameIsPageTitle = false,
 }: ProfileCardProps) {
+  const worn = diaryTitle(profile.titleKey);
   const NameHeading = nameIsPageTitle ? 'h1' : 'h2';
   return (
     <section className="panel stack profile-card" aria-label="Profile">
@@ -79,6 +81,7 @@ export function ProfileCard({
         <ProfileBadge named color={profile.badgeColor} initials={initialsFor(profile.displayName, profile.username)} />
         <div className="stack profile-names">
           <NameHeading className="profile-name">{profile.displayName}</NameHeading>
+          {worn && <span className="accent-text tiny">{worn.title}</span>}
           <span className="muted">@{profile.username}</span>
           <span className="tiny">{detailLine(profile)}</span>
         </div>

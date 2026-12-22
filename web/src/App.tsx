@@ -102,6 +102,7 @@ const StrengthLevelScreen = lazyScreen(() => import('./features/stats/StrengthLe
 const SkillsScreen = lazyTabScreen(() => import('./features/skills/SkillsScreen.tsx'), 'SkillsScreen');
 const SkillScreen = lazyScreen(() => import('./features/skills/SkillScreen.tsx'), 'SkillScreen');
 const BodyScreen = lazyScreen(() => import('./features/skills/BodyScreen.tsx'), 'BodyScreen');
+const DiariesScreen = lazyScreen(() => import('./features/diaries/DiariesScreen.tsx'), 'DiariesScreen');
 const QuestsScreen = lazyScreen(() => import('./features/quests/QuestsScreen.tsx'), 'QuestsScreen');
 const RevealScreen = lazyScreen(() => import('./features/summary/RevealScreen.tsx'), 'RevealScreen');
 const WhatsNewScreen = lazyScreen(() => import('./features/whats-new/WhatsNewScreen.tsx'), 'WhatsNewScreen');
@@ -235,6 +236,7 @@ function SignedInShell() {
               <Route path="/reveal" element={<RevealScreen userId={userId} />} />
               <Route path="/skills" element={<SkillsScreen userId={userId} />} />
               <Route path="/skills/quests" element={<QuestsScreen userId={userId} />} />
+              <Route path="/skills/diaries" element={<DiariesScreen userId={userId} />} />
               <Route path="/skills/body" element={<BodyScreen userId={userId} />} />
               <Route path="/skills/:skillKey" element={<SkillScreen userId={userId} />} />
               <Route path="/collection" element={<CollectionScreen userId={userId} />} />

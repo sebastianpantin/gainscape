@@ -393,3 +393,27 @@ export async function setSkillXp(username: string, skillKey: string, xp: number)
     where p.username = ${username} and s.key = ${skillKey}
     on conflict (user_id, skill_id) do update set xp = excluded.xp`;
 }
+
+export async function seedCompletedDiaryTier(username: string): Promise<void> {
+  const [profile] = await db`select id from public.profiles where username = ${username}`;
+  await db`update public.profile_private set bodyweight_kg = 80 where user_id = ${profile.id}`;
+  const [session] = await db`
+    insert into public.sessions
+      (id, user_id, started_at, ended_at, local_date, timezone, balance_version, derived_balance_version, summary)
+    values (${randomUUID()}, ${profile.id}, now() - interval '1 hour', now(), current_date, 'UTC',
+            2, 2, ${db.json({ xpBySkill: {}, levelUps: [], prs: [], drops: [] })})
+    returning id`;
+  await db`
+    insert into public.sets
+      (id, session_id, user_id, exercise_id, position, weight_kg, effective_load_kg, reps, rir, rir_source,
+       effective_reps, xp_awarded)
+    select gen_random_uuid(), ${session.id}, ${profile.id}, e.id, row_number() over (order by e.key), 60, 60, 5, 2,
+           'default', 0, 0
+    from public.exercises e where e.key in ('back_squat', 'barbell_bench_press', 'deadlift')`;
+}
+
+export async function claimTitleFor(username: string, titleKey: string): Promise<void> {
+  await db`
+    insert into public.diary_claims (user_id, title_key)
+    select id, ${titleKey} from public.profiles where username = ${username}`;
+}

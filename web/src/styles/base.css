@@ -425,7 +425,7 @@ input[aria-invalid='true'] {
 
 .disclosure > summary {
   min-height: var(--tap-target);
-  line-height: var(--tap-target);
+  padding-block: calc((var(--tap-target) - 1lh) / 2);
   cursor: pointer;
 }
 

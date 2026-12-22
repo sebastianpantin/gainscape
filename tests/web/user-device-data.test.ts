@@ -30,6 +30,7 @@ import { createLocalDraftStore, fallbackKeyFor, readFallbackRecord } from '../..
 import { type ItemsCache, saveItemsCache } from '../../web/src/offline/items-cache.ts';
 import { profileCache } from '../../web/src/offline/profile-cache.ts';
 import { programListCache } from '../../web/src/offline/program-list-cache.ts';
+import { diaryClaimsCache, diaryFactsCache } from '../../web/src/offline/diaries-cache.ts';
 import { questsCache } from '../../web/src/offline/quests-cache.ts';
 import { companionPetStore } from '../../web/src/lib/collection/companion-pet-store.ts';
 import { standingCache } from '../../web/src/offline/standing-cache.ts';
@@ -37,6 +38,7 @@ import { weeklyGoalCache } from '../../web/src/offline/weekly-goal-cache.ts';
 import { STAT_FAMILIES, statFamilyCache } from '../../web/src/offline/stats-cache.ts';
 import { forgetUserDeviceData, forgetUserProgressData } from '../../web/src/offline/user-device-data.ts';
 import { installCardKey } from '../../web/src/pwa/install-state.ts';
+import { diaryFacts } from '../domain/diary-fixtures.ts';
 import { workout } from './draft-store.contract.ts';
 import { MemoryStorage } from './memory-storage.ts';
 import { storeRecord } from './stored-enrollment-fixture.ts';
@@ -116,6 +118,8 @@ async function writeEveryStore(userId: string): Promise<void> {
   programListCache.save(local, userId, []);
   standingCache.save(local, userId, { skills: [], xpBySkillId: {} });
   questsCache.save(local, userId, { quests: [], progress: [], completions: [], exerciseNames: {} });
+  diaryClaimsCache.save(local, userId, ['iron_easy']);
+  diaryFactsCache.save(local, userId, diaryFacts());
   saveLastSeenNumber(local, userId, 'total-level', 12);
   local.setItem(`gainscape.seen-levels.v1.${userId}`, JSON.stringify({ userId, value: { totalLevel: 12 } }));
   weeklyGoalCache.save(local, userId, {

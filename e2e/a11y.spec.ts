@@ -239,6 +239,7 @@ test.describe('signed-in screens', () => {
     await checkScreens(page, [
       ['/skills', 'Skills'],
       ['/skills/quests', 'Quests'],
+      ['/skills/diaries', 'Diaries'],
       ['/skills/endurance', 'Endurance'],
       ['/skills/no_such_skill', 'Skill not found'],
       ['/collection', 'Collection: Records'],

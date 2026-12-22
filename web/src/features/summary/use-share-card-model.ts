@@ -11,6 +11,7 @@ import {
   loadoutQuery,
   ownedPetsQuery,
   profileQuery,
+  diaryClaimsQuery,
   questPointsQuery,
   weeklyGoalQuery,
 } from '../../lib/query/queries.ts';
@@ -50,6 +51,7 @@ export function useShareCardModel(
   const profile = useQuery(profileQuery(userId));
   const pets = useQuery(ownedPetsQuery(userId));
   const questPoints = useQuery(questPointsQuery(userId));
+  const diaryClaims = useQuery(diaryClaimsQuery(userId));
   const weeklyGoal = useQuery(weeklyGoalQuery);
   const pet = useCompanionPet(userId, lootWaiting ? drops : NO_DROPS);
   const recordDates = useRecordDates(userId);
@@ -68,7 +70,8 @@ export function useShareCardModel(
   const [shown, setShown] = useState<string | null>(null);
 
   const loading =
-    recordDates === undefined || [loadout, profile, pets, questPoints, weeklyGoal].some((query) => query.isFetching);
+    recordDates === undefined ||
+    [loadout, profile, pets, questPoints, diaryClaims, weeklyGoal].some((query) => query.isFetching);
   if (settled && !loading) {
     const next = JSON.stringify(
       shareCardModel({

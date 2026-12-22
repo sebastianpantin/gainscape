@@ -19,6 +19,7 @@ const WIPED_TABLES = [
   'bodyweight_rep_records',
   'cardio_records',
   'crafts',
+  'diary_claims',
   'drop_luck',
   'drops',
   'events',
