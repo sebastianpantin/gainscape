@@ -114,7 +114,6 @@ export function TodayView({
         trainedDates={trainedDates}
         now={now}
       />
-      <ThisWeekCard today={today} trainedDates={trainedDates} />
       <ProgramSummary userId={userId} program={program} />
       <ProgramToday
         program={program}
@@ -124,6 +123,7 @@ export function TodayView({
         onStart={start.startFromPrescription}
         onSkip={start.skipProgramDay}
       />
+      <ThisWeekCard today={today} trainedDates={trainedDates} />
       <button
         ref={startButton}
         className={hasProgramDayToStart(program) ? 'button big' : 'button primary big'}

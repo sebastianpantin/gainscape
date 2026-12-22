@@ -294,7 +294,7 @@ describe('carrying working weights to the new version', () => {
     expect(workingWeights(after(1))).toEqual({ [SQUAT_LIFT]: 102.5 });
   });
 
-  it('fills the starting weight of each lift the new version asks for, and leaves a new lift empty', () => {
+  it('fills the starting weight of each lift the new version asks for, and leaves a new lift to the form', () => {
     const next = {
       ...CUSTOM_FIVE_BY_FIVE,
       version: 2,
@@ -302,7 +302,6 @@ describe('carrying working weights to the new version', () => {
     };
     expect(carriedInputs({ [SQUAT_LIFT]: 102.5, [BENCH_LIFT]: 60 }, next)).toEqual({
       [SQUAT_LIFT]: '102.5',
-      [ROW_LIFT]: '',
     });
   });
 });

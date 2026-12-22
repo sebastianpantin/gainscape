@@ -37,6 +37,7 @@ export function LiftExerciseIntro({ exercise, exerciseIndex, lift }: LiftExercis
       {lift.note(exercise.exerciseId, exercise.name)}
       {swap.openKey === exercise.clientId && canSwapExercise(draft, exerciseIndex) && (
         <ExercisePicker
+          userId={swap.userId}
           exercises={swap.lifts}
           suggestions={swapSuggestions(exercise.exerciseId, swap.lifts)}
           placeholder="Swap for…"

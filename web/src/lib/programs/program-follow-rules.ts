@@ -124,7 +124,9 @@ export function carriedInputs(
   definition: ProgramDefinition,
 ): Record<string, string> {
   const lifts = definition.inputs.flatMap((input) => (input.kinds.includes('workingWeight') ? input.lifts : []));
-  return Object.fromEntries(lifts.map((lift) => [lift, weights[lift] === undefined ? '' : String(weights[lift])]));
+  return Object.fromEntries(
+    lifts.flatMap((lift) => (weights[lift] === undefined ? [] : [[lift, String(weights[lift])]])),
+  );
 }
 
 function isRecordOf(value: unknown, isEntry: (entry: unknown) => boolean): value is Record<string, unknown> {

@@ -1,6 +1,7 @@
 import { type Collection } from '../../lib/collection/collection-data.ts';
 import { type Profile } from '../../lib/profile/profile-rules.ts';
 import { sbdTotalFor } from '../../lib/stats/sbd-total-rules.ts';
+import { formatSessionDate } from '../../lib/format.ts';
 import { formatWeight } from '../../lib/units.ts';
 import { localDateIn } from '../../lib/ui/date-bucket-rules.ts';
 
@@ -32,7 +33,7 @@ export function SbdTotalCard({
                 ? 'Log each lift to see your best lifted total'
                 : card.bestAchievedAt === null
                   ? formatWeight(card.bestKg, unit)
-                  : `${formatWeight(card.bestKg, unit)}, oldest lift from ${localDateIn(profile.timezone, Date.parse(card.bestAchievedAt))}`}
+                  : `${formatWeight(card.bestKg, unit)}, oldest lift from ${formatSessionDate(localDateIn(profile.timezone, Date.parse(card.bestAchievedAt)))}`}
             </dd>
           </div>
           {card.lifts.map((lift) => (

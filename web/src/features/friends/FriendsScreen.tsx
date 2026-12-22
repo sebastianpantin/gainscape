@@ -252,31 +252,33 @@ export function FriendsScreen({ userId }: FriendsScreenProps) {
       {load.status === 'ready' && (
         <>
           {incoming.map((friend) => (
-            <div className="panel row" key={friend.userId}>
+            <div className="panel friend-request" key={friend.userId}>
               <ProfileBadge
                 color={friend.badgeColor}
                 initials={initialsFor(friend.displayName, friend.username)}
                 size={REQUEST_BADGE_SIZE}
               />
-              <span style={{ flexGrow: 1 }}>{friend.username} wants to be friends</span>
-              <button
-                className="button primary"
-                type="button"
-                aria-label={`Accept ${friend.username}`}
-                disabled={busy}
-                onClick={() => respond(friend, true)}
-              >
-                Accept
-              </button>
-              <button
-                className="button"
-                type="button"
-                aria-label={`Decline ${friend.username}`}
-                disabled={busy}
-                onClick={() => respond(friend, false)}
-              >
-                Decline
-              </button>
+              <span className="friend-request-text">{friend.username} wants to be friends</span>
+              <div className="friend-request-answers">
+                <button
+                  className="button primary"
+                  type="button"
+                  aria-label={`Accept ${friend.username}`}
+                  disabled={busy}
+                  onClick={() => respond(friend, true)}
+                >
+                  Accept
+                </button>
+                <button
+                  className="button"
+                  type="button"
+                  aria-label={`Decline ${friend.username}`}
+                  disabled={busy}
+                  onClick={() => respond(friend, false)}
+                >
+                  Decline
+                </button>
+              </div>
             </div>
           ))}
           <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={sendRequest}>

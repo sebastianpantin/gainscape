@@ -67,6 +67,28 @@
   line-height: 1;
 }
 
+@media (max-width: 411px) {
+  .skill-card-top,
+  .skill-card-top > .row {
+    gap: var(--space-1);
+  }
+
+  .skill-card .skill-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .skill-card .skill-level {
+    font-size: var(--font-size-2xl);
+  }
+}
+
+@media (max-width: 359px) {
+  .skill-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .slot-legend {
   display: flex;
   flex-wrap: wrap;

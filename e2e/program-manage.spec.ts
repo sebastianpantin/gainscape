@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.ts';
 import { holdRequests, rpc } from './support/network.ts';
-import { nativeDialogsOf, openTab, readSession, register, uniqueUsername } from './support/app.ts';
+import { logBench, nativeDialogsOf, openTab, readSession, register, uniqueUsername } from './support/app.ts';
 import { activeEnrollmentOf } from './support/db.ts';
 import {
   fillProgramInputs,
@@ -10,6 +10,7 @@ import {
   openEnrollForm,
   openManageProgram,
   programToday,
+  startFollowing,
 } from './support/program-enrollment.ts';
 
 const OFFLINE_TEXT = "You're offline. Starting or editing a program needs a connection.";
@@ -106,8 +107,10 @@ test('the enroll form suggests the empty bar for working weights and keeps exerc
     page.getByRole('radiogroup', { name: 'Unit', exact: true }).getByRole('radio', { name: 'Kilograms', exact: true }),
   ).toBeChecked();
   const squat = page.getByLabel('Squat working weight (kg)', { exact: true });
-  await expect(squat).toHaveAttribute('placeholder', 'e.g. 20');
+  await expect(squat).toHaveValue('20');
   await expect(squat).toHaveAccessibleDescription('New to a lift? Start with the empty bar: 20 kg.');
+  await squat.fill('');
+  await expect(squat).toHaveAttribute('placeholder', 'e.g. 20');
   await page.getByRole('button', { name: 'Start following', exact: true }).click();
   await expect(squat).toBeFocused();
   await expect(squat).toHaveAccessibleDescription(
@@ -118,6 +121,28 @@ test('the enroll form suggests the empty bar for working weights and keeps exerc
   await expect(squatExercise).toBeHidden();
   await page.getByText('Change exercises', { exact: true }).click();
   await expect(squatExercise).toBeVisible();
+});
+
+test('a new lifter starts StrongLifts from the filled-in weights, with a logged lift at its own weight', async ({
+  page,
+}) => {
+  const username = uniqueUsername('pm_fill');
+  await register(page, username);
+  await logBench(page, 60);
+  await openEnrollForm(page, 'StrongLifts 5x5');
+  const weight = (lift: string, unit: string) => page.getByLabel(`${lift} working weight (${unit})`, { exact: true });
+  await expect(weight('Bench press', 'kg')).toHaveValue('60');
+  await expect(weight('Deadlift', 'kg')).toHaveValue('20');
+
+  await page.getByRole('radio', { name: 'Pounds', exact: true }).click();
+  await expect(weight('Bench press', 'lb')).toHaveValue('130');
+  await expect(weight('Deadlift', 'lb')).toHaveValue('45');
+  await page.getByRole('radio', { name: 'Kilograms', exact: true }).click();
+
+  await startFollowing(page, 'StrongLifts 5x5');
+  await expect
+    .poll(() => activeEnrollmentOf(username))
+    .toMatchObject({ inputs: { squat: { workingWeight: 20 }, bench: { workingWeight: 60 } } });
 });
 
 test('stop following a program through an in-app confirmation dialog', async ({ page }) => {

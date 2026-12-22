@@ -1,3 +1,4 @@
+import { type Route } from '@playwright/test';
 import { expect, test } from './support/fixtures.ts';
 import {
   finishWorkout,
@@ -272,6 +273,21 @@ test("start today's workout offline after the program facts were loaded once", a
       return stored?.syncedSessionId ? await sessionRow(stored.syncedSessionId) : null;
     })
     .toMatchObject({ enrollment_id: expect.any(String), program_position: { week: 1, day: 'mon' } });
+});
+
+test('a starting weight that arrives after a tap on its field never adds to the typed weight', async ({ page }) => {
+  await register(page, uniqueUsername('pe_late'));
+  const held: Route[] = [];
+  await page.route('**/rpc/last_logged_sets*', (route) => void held.push(route));
+  await openEnrollForm(page, 'StrongLifts 5x5');
+  const squat = page.getByRole('spinbutton', { name: 'Squat working weight (kg)', exact: true });
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  await expect(squat).toHaveValue('');
+  await squat.focus();
+  await Promise.all(held.map((route) => route.continue()));
+  await expect(squat).toHaveValue('20');
+  await page.keyboard.type('100');
+  await expect(squat).toHaveValue('100');
 });
 
 test('a template with an unknown primitive kind is listed as "Update the app to use this program" and cannot be enrolled in', async ({

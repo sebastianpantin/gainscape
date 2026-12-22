@@ -2,6 +2,10 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogData } from '../../scripts/catalog/load.ts';
 import {
+  type ExerciseFamiliarity,
+  exerciseFamiliarity,
+} from '../../web/src/lib/exercises/exercise-familiarity-rules.ts';
+import {
   exerciseSearchMatches,
   hiddenMatchesText,
   noMatchText,
@@ -106,6 +110,56 @@ describe('exerciseSearchMatches', () => {
     expect(shown('deadlift')[0]).toBe('Deadlift');
   });
 
+  describe('with what the lifter knows', () => {
+    const exercises = ['Bench Dip', 'Pause Bench', 'Barbell Bench Press', 'Dumbbell Bench Press', 'Bench'].map(
+      (name) => ({ id: name, name }),
+    );
+    const names = (query: string, known: ExerciseFamiliarity) =>
+      exerciseSearchMatches(exercises, query, PICKER_LIMIT, known).shown.map((exercise) => exercise.name);
+    const newLifter = { loggedSets: new Map(), inPrograms: new Set(['Barbell Bench Press']) };
+
+    it('puts the lifts that programs are built on first for a new lifter', () => {
+      expect(names('ben', newLifter)).toEqual([
+        'Barbell Bench Press',
+        'Bench',
+        'Bench Dip',
+        'Pause Bench',
+        'Dumbbell Bench Press',
+      ]);
+    });
+
+    it('puts the lifts logged most lately before those', () => {
+      const loggedSets = new Map([
+        ['Pause Bench', 3],
+        ['Dumbbell Bench Press', 12],
+      ]);
+      expect(names('ben', { ...newLifter, loggedSets }).slice(0, 3)).toEqual([
+        'Dumbbell Bench Press',
+        'Pause Bench',
+        'Barbell Bench Press',
+      ]);
+    });
+
+    it('still puts the exact name first', () => {
+      expect(names('bench', { ...newLifter, loggedSets: new Map([['Pause Bench', 30]]) }).slice(0, 2)).toEqual([
+        'Bench',
+        'Pause Bench',
+      ]);
+    });
+
+    it('never lifts a match inside a word above one at the start of a word', () => {
+      const curls = [
+        { id: 'recurl', name: 'Recurl Press' },
+        { id: 'curl', name: 'Cable Curl' },
+      ];
+      const known = { loggedSets: new Map([['recurl', 30]]), inPrograms: new Set<string>() };
+      expect(exerciseSearchMatches(curls, 'curl', PICKER_LIMIT, known).shown.map(({ id }) => id)).toEqual([
+        'curl',
+        'recurl',
+      ]);
+    });
+  });
+
   it('never returns more than the limit and only names containing every query word once word breaks are ignored', () => {
     fc.assert(
       fc.property(
@@ -136,5 +190,29 @@ describe('hiddenMatchesText', () => {
 describe('noMatchText', () => {
   it('quotes the trimmed search', () => {
     expect(noMatchText('  zzqx ')).toBe('No exercises match "zzqx".');
+  });
+});
+
+describe('exerciseFamiliarity', () => {
+  it('adds up the working sets of each exercise over the weeks and lists the exercises of every program', () => {
+    const weeks = [
+      { week_start: '2026-12-07', exercise_id: 'bench', sets: 4 },
+      { week_start: '2026-12-14', exercise_id: 'bench', sets: 5 },
+      { week_start: '2026-12-14', exercise_id: 'dip', sets: 2 },
+    ];
+    const program = (...exerciseIds: string[]) => ({
+      days: [{ exercises: exerciseIds.map((exerciseId) => ({ exerciseId })) }],
+    });
+    expect(exerciseFamiliarity(weeks, [program('squat', 'bench'), program('squat')])).toEqual({
+      loggedSets: new Map([
+        ['bench', 9],
+        ['dip', 2],
+      ]),
+      inPrograms: new Set(['squat', 'bench']),
+    });
+  });
+
+  it('knows nothing while neither has loaded', () => {
+    expect(exerciseFamiliarity(undefined, undefined)).toEqual({ loggedSets: new Map(), inPrograms: new Set() });
   });
 });

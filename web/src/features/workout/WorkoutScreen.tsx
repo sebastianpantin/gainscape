@@ -316,7 +316,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
     roomForSet,
     actions: cardActions,
     menuActions: commands.menuActions,
-    swap: { openKey: commands.swappingKey, lifts: swappableLifts(exercises), swapTo: commands.swapTo },
+    swap: { userId, openKey: commands.swappingKey, lifts: swappableLifts(exercises), swapTo: commands.swapTo },
     focusSetId: commands.focusSetId,
     currentSetId: currentSet,
     onFocusSet: commands.setFocusSetId,
@@ -439,6 +439,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
       {exercisesOfDay('second')}
       {roomForSet ? (
         <ExercisePicker
+          userId={userId}
           exercises={addableExercises(draft, exercises)}
           onPick={(exercise) => {
             void commands.addPicked(exercise);

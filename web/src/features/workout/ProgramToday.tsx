@@ -18,7 +18,6 @@ import {
   SKIP_OFFLINE_TEXT,
   skipDialogTitle,
   skipLabel,
-  startLabel,
 } from '../../lib/programs/program-today-rules.ts';
 import { type PrescribedDayStart } from '../../offline/draft-starts.ts';
 import { PrescriptionCards } from '../programs/PrescriptionCards.tsx';
@@ -88,6 +87,17 @@ export function ProgramToday({ program, exercises, unit, disabled, onStart, onSk
           Manage program
         </Link>
       </div>
+      <button
+        className="button primary big"
+        type="button"
+        disabled={disabled}
+        onClick={() => onStart(dayStartFrom(program, position, lastLogged))}
+      >
+        <span>
+          Start: <span className="visually-hidden">{name} — </span>
+          {chosenLabel}
+        </span>
+      </button>
       <span className="field">Day</span>
       <SegmentedChoice
         label="Day"
@@ -99,14 +109,6 @@ export function ProgramToday({ program, exercises, unit, disabled, onStart, onSk
           setPicked(choices.find((choice) => choice.label === label)?.position ?? null);
         }}
       />
-      <button
-        className="button primary big"
-        type="button"
-        disabled={disabled}
-        onClick={() => onStart(dayStartFrom(program, position, lastLogged))}
-      >
-        {startLabel(name, definition, position)}
-      </button>
       <PrescriptionCards cards={cards} heading="h3" />
       {offline && <p className="notice">{SKIP_OFFLINE_TEXT}</p>}
       {skipProblem && (

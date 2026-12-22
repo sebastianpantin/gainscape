@@ -39,6 +39,16 @@ interface ChartLayout {
 const TICK_DECIMALS = 10;
 const SINGLE_VALUE_SPREAD = 1;
 
+const LABEL_CHARACTER_WIDTH = 7.2;
+const LABEL_EDGE_GAP = 2;
+export const AXIS_LABEL_GAP = 6;
+
+export function withAxisLabelRoom(frame: ChartFrame, labels: readonly string[]): ChartFrame {
+  const longest = Math.max(0, ...labels.map((label) => label.length));
+  const needed = Math.ceil(LABEL_EDGE_GAP + longest * LABEL_CHARACTER_WIDTH + AXIS_LABEL_GAP);
+  return { ...frame, left: Math.max(frame.left, needed) };
+}
+
 function niceStep(rawStep: number): number {
   const magnitude = 10 ** Math.floor(Math.log10(rawStep));
   const normalized = rawStep / magnitude;

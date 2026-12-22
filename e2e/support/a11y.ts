@@ -84,11 +84,12 @@ export async function expectRemoveSetButtonsStandApart(page: Page) {
   const crowded = await page.evaluate((minimumGap) => {
     const found: string[] = [];
     for (const remove of document.querySelectorAll<HTMLElement>('li.set-row button[aria-label^="Remove set"]')) {
+      if (!remove.checkVisibility()) continue;
       const box = remove.getBoundingClientRect();
       const row = remove.closest('li');
       if (row === null) continue;
       for (const neighbour of row.querySelectorAll<HTMLElement>('button, input, [role=radio]')) {
-        if (neighbour === remove) continue;
+        if (neighbour === remove || !neighbour.checkVisibility()) continue;
         const other = neighbour.getBoundingClientRect();
         const sharesLine = other.top < box.bottom && other.bottom > box.top;
         const gap = Math.max(other.left - box.right, box.left - other.right);

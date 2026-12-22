@@ -116,12 +116,12 @@ Files are grouped by area. A `-rules.ts` file sits in the same folder as its I/O
   - `readOnboarding` and `readLastSeenRelease` write the value back to tell `absent` from `unavailable`.
   - A blocked notify prompt counts as answered, so the prompt never nags.
 - `ui/use-count-up.ts` counts up from the value this device last showed (`ui/last-seen-number-store.ts`, per user and metric; the Train hero and Skills cards share skill XP). A first view, a drop and reduced motion jump straight to the value. The value is saved only when the count ends, so a screen left mid-count counts again.
-- Only `exerciseListLoadQuery` reads and writes the exercise cache (`loadExercisesCacheFirst`); `collectionQuery` and imperative code use `fetchQuery` or `fetchLatestExerciseList`. `collectionQuery` rejects a saved list (`liveOnly`), so its screens still show the saved-copy notice. The cache holds every exercise, archived ones included. Every reader that wants the training list applies `activeExercises`. A cached activity without `tracksDistance` reads as true.
+- Only `exerciseListLoadQuery` reads and writes the exercise cache; `collectionQuery` and imperative code use `fetchQuery` or `fetchLatestExerciseList`. `collectionQuery` rejects a saved list, which keeps the saved-copy notice. The cache holds archived exercises too; training-list readers apply `activeExercises`. Without `tracksDistance`, a cached activity reads as true.
 - Offline, fetchers fail at once (`failFastWhenOffline`, `OfflineError`), and cache-first loaders show the saved copy without sending a request. `useOnlineSignal` (`platform/use-online.ts`) gives loaders a reconnect counter to reload on.
 
 ### Browser behaviour
 
-- `useRouteFocusAndTitle` moves focus only on a pathname change: it waits up to 3 s for a `main` without `aria-busy`, polls until the `h1` really has focus, leaves focus alone while a `dialog[open]` shows or focus is inside `main`, and saves scroll per location key so Back returns there.
+- `useRouteFocusAndTitle` moves focus only on a pathname change: waits up to 3 s for a `main` without `aria-busy`, polls until the `h1` has focus, leaves focus alone while a `dialog[open]` shows or it is inside `main`, and saves scroll per location key for Back. `RESUME_SCREEN` links (tab, workout bar) return to where it was left, or the top if its heading changed.
 - `playTones` plays only if a suspended `AudioContext` resumes within 500 ms, so a frozen page never beeps late. Every device call is guarded with try/catch.
 - `restAlertIsFresh` gives a 5 s grace, so a page that thaws late stays quiet. `claimRestAlert` lets only one tab alert per rest.
 - `platesPerSide` loads the heaviest plates first, like a gym, then falls back to the fewest plates; not greedy.

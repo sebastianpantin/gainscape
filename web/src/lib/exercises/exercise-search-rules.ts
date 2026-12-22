@@ -1,3 +1,5 @@
+import { compareFamiliarity, type ExerciseFamiliarity, NO_FAMILIARITY } from './exercise-familiarity-rules.ts';
+
 const EXACT_NAME = 0;
 const NAME_PREFIX = 1;
 const WORD_PREFIXES = 2;
@@ -31,10 +33,15 @@ function matchTier(nameWords: readonly string[], queryWords: readonly string[]):
   return null;
 }
 
-export function exerciseSearchMatches<T extends { name: string }>(
+function matchGroup(tier: number): number {
+  return tier === NAME_PREFIX ? WORD_PREFIXES : tier;
+}
+
+export function exerciseSearchMatches<T extends { id?: string; name: string }>(
   exercises: readonly T[],
   query: string,
   limit: number,
+  familiarity: ExerciseFamiliarity = NO_FAMILIARITY,
 ): ExerciseSearchResult<T> {
   const queryWords = searchWords(query);
   if (queryWords.length === 0) return { shown: [], hiddenCount: 0 };
@@ -46,7 +53,11 @@ export function exerciseSearchMatches<T extends { name: string }>(
     })
     .sort(
       (left, right) =>
-        left.tier - right.tier || left.length - right.length || left.exercise.name.localeCompare(right.exercise.name),
+        matchGroup(left.tier) - matchGroup(right.tier) ||
+        compareFamiliarity(familiarity, left.exercise.id ?? '', right.exercise.id ?? '') ||
+        left.tier - right.tier ||
+        left.length - right.length ||
+        left.exercise.name.localeCompare(right.exercise.name),
     );
   return {
     shown: ranked.slice(0, limit).map(({ exercise }) => exercise),
