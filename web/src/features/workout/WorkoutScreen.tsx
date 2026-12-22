@@ -1,10 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { ScreenSkeleton } from '../../components/ScreenSkeleton.tsx';
 import { TermHelpRow } from '../../components/TermHelpRow.tsx';
-import { formatCount, formatXp } from '../../lib/format.ts';
+import { formatXp } from '../../lib/format.ts';
+import { type EquippedGear } from '../../lib/collection/gear-rules.ts';
+import { loadoutQuery } from '../../lib/query/queries.ts';
 import { deviceStorage } from '../../lib/platform/keyed-store.ts';
 import { useIsOffline, useOnlineSignal } from '../../lib/platform/use-online.ts';
 import { usePreferences } from '../../lib/profile/preferences.ts';
@@ -33,9 +35,13 @@ import { LiftExerciseCard } from './LiftExerciseCard.tsx';
 import { LiftSupersetCard } from './LiftSupersetCard.tsx';
 import { NotifyPrompt } from './NotifyPrompt.tsx';
 import { OtherAccountDraftNotice } from './OtherAccountDraftNotice.tsx';
+import { FinishStatus } from './FinishStatus.tsx';
+import { nextSet } from './next-set-rules.ts';
+import { RestLifter } from './RestLifter.tsx';
 import { RestTimerBar } from './RestTimerBar.tsx';
 import { DiscardWorkoutDialog } from './DiscardWorkoutDialog.tsx';
 import { SavingWorkoutView } from './SavingWorkoutView.tsx';
+import { workoutTally } from './saving-drumroll-rules.ts';
 import { SessionRpeField } from './SessionRpeField.tsx';
 import { TodayView } from './TodayView.tsx';
 import { useExerciseList } from './use-exercise-list.ts';
@@ -51,7 +57,6 @@ import { useExerciseStrength, useSessionBaseline } from './use-session-strength.
 import { useSessionState } from './use-session-state.ts';
 import { useWakeLock } from './use-wake-lock.ts';
 import { useWorkoutCommands } from './use-workout-commands.ts';
-import { WorkoutClock } from './WorkoutClock.tsx';
 import { AddProgramDay } from './AddProgramDay.tsx';
 import { useProgramDays } from './use-program-days.ts';
 import { type DraftExercise } from '../../offline/draft-format.ts';
@@ -69,6 +74,9 @@ import { workoutHelpKeys } from './workout-help.ts';
 import { deviceSaveProblemText, savingAtRisk, SETS_FULL_TEXT, WAITING_DRAFT_TEXT } from './workout-rules.ts';
 import { liftIdsToRecall, swappableLifts } from './workout-screen-rules.ts';
 import { donePreviewTotal } from './xp-preview.ts';
+import { XpFlight } from './XpFlight.tsx';
+
+const NO_GEAR: readonly EquippedGear[] = [];
 
 interface WorkoutScreenProps {
   userId: string;
@@ -152,12 +160,15 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   const strength = useExerciseStrength(userId);
   const sessionBaseline = useSessionBaseline(userId, draft?.startedAt ?? null, onlineSignal);
   const bodyweightKg = useLatestBodyweight(userId);
+  const wornGear = useQuery(loadoutQuery(userId)).data?.slots ?? NO_GEAR;
   const start = useWorkoutStart({ userId, exercises, startWorkout, adjustProgram });
-  const { previews, records, feedbackFor } = useWorkoutPreviews({
+  const { previews, records, trackedAfter, feedbackFor } = useWorkoutPreviews({
     exercises,
     draft,
     baseline: sessionBaseline,
     bodyweightKg,
+    standing: standing.status === 'ready' ? standing.standing : null,
+    wornGear,
     unit: unitPref,
   });
   const commands = useWorkoutCommands({
@@ -184,6 +195,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   const {
     status: finishStatus,
     holding,
+    windowMs: finishWindowMs,
     retryNow,
     saveNow,
   } = useFinishSync({
@@ -250,7 +262,11 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   if (draft.finishedAt) {
     return (
       <SavingWorkoutView
+        key={`${draft.sessionId}:${draft.finishedAt}`}
         offline={offline}
+        windowMs={finishWindowMs}
+        finishedAt={draft.finishedAt}
+        drumroll={{ userId, standing, tally: workoutTally(draft.exercises, previews, bodyweightKg) }}
         deviceNotices={deviceNotices}
         finishStatus={finishStatus}
         holding={holding}
@@ -279,6 +295,8 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
     />
   );
   const currentSet = currentSetId(draft);
+  const { drop, latestDrop } = commands;
+  const tracked = trackedAfter(latestDrop?.setId ?? null);
   const lift: LiftCardContext = {
     draft,
     catalog: exercises,
@@ -370,7 +388,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
         </div>
       </header>
       <p className="visually-hidden" role="status">
-        {commands.announcement && <span key={commands.announcement.key}>{commands.announcement.text}</span>}
+        {latestDrop && <span key={latestDrop.key}>{latestDrop.announcement}</span>}
       </p>
       <p className="visually-hidden" role="status">
         {pickedExercise && <span key={pickedExercise.key}>{pickedExercise.name} added</span>}
@@ -450,12 +468,15 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
         />
       )}
       <div ref={finishBar} className="finish-bar" tabIndex={-1}>
-        <p className="finish-status">
-          <span className="active-workout-clock">
-            <WorkoutClock startedAt={draft.startedAt} finishedAt={draft.finishedAt} />
-          </span>{' '}
-          · {formatCount(doneSetCount(draft), 'set')} done
-        </p>
+        <FinishStatus
+          startedAt={draft.startedAt}
+          doneSets={doneSetCount(draft)}
+          tracked={tracked}
+          next={nextSet(draft, unitPref)}
+          drop={drop}
+          restTimer={rest.timer}
+          restChangedAt={rest.changedAt}
+        />
         <RestTimerBar
           {...rest}
           focusAfterStop={() => {
@@ -463,8 +484,10 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
             return nextSetToLog(finishBar.current?.parentElement) ?? (finish && !finish.disabled ? finish : null);
           }}
           focusFallback={finishBar}
+          lifter={(moment) => <RestLifter userId={userId} moment={moment} />}
           prompt={(moveFocusOn) => <NotifyPrompt userId={userId} onAnswered={moveFocusOn} />}
         />
+        {drop?.xpText && <XpFlight key={drop.key} text={drop.xpText} skillKey={tracked?.skillKey ?? null} />}
         {finishing.finishProblem && (
           <p className="problem" role="alert">
             {finishing.finishProblem}

@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { type SetDrop, type ShownSetDrop, XP_DROP_MS } from './set-feedback-rules.ts';
+import { dropShownMs, type SetDrop, type ShownSetDrop } from './set-feedback-rules.ts';
 
 export function useSetDrop() {
-  const [drop, setDrop] = useState<ShownSetDrop | null>(null);
-  const [announcement, setAnnouncement] = useState<{ text: string; key: number } | null>(null);
+  const [latestDrop, setLatestDrop] = useState<ShownSetDrop | null>(null);
+  const [settledKey, setSettledKey] = useState<number | null>(null);
   const dropCount = useRef(0);
+  const drop = latestDrop !== null && latestDrop.key !== settledKey ? latestDrop : null;
 
   useEffect(() => {
     if (drop === null) return;
-    const timer = setTimeout(() => setDrop(null), XP_DROP_MS);
+    const timer = setTimeout(() => setSettledKey(drop.key), dropShownMs(drop));
     return () => clearTimeout(timer);
   }, [drop]);
 
   const showDrop = (shown: SetDrop, setId: string) => {
     dropCount.current += 1;
-    setDrop({ ...shown, setId, key: dropCount.current });
-    setAnnouncement({ text: shown.announcement, key: dropCount.current });
+    setLatestDrop({ ...shown, setId, key: dropCount.current });
   };
   const dropOn = (setId: string) => (drop?.setId === setId ? drop : null);
 
-  return { announcement, showDrop, dropOn };
+  return { drop, latestDrop, showDrop, dropOn };
 }

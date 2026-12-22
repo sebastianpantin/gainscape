@@ -56,7 +56,7 @@ export function loadoutBySlot(slots: readonly EquippedGear[]): LoadoutSlotRow[] 
   }));
 }
 
-function gearLoadoutOf(slots: readonly EquippedGear[]): GearLoadout {
+export function gearLoadoutOf(slots: readonly EquippedGear[]): GearLoadout {
   return Object.fromEntries(slots.map((equipped) => [equipped.slot, equipped.tier]));
 }
 
