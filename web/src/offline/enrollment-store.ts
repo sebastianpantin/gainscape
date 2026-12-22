@@ -166,6 +166,10 @@ export async function refreshEnrollment(io: EnrollmentIo, userId: string): Promi
 }
 
 export function forgetStoredEnrollment(device: Storage | null, userId: string): void {
+  updateAndTell(device, userId, (cache) => withEnrollment(cache, null));
+}
+
+export function outdateStoredEnrollment(device: Storage | null, userId: string): void {
   updateAndTell(device, userId, (cache) => ({ ...withEnrollment(cache, null), refreshed: undefined }));
 }
 

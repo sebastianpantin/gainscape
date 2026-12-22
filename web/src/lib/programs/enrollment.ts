@@ -5,6 +5,7 @@ import {
   type EnrollmentIo,
   type EnrollmentServer,
   forgetStoredEnrollment,
+  outdateStoredEnrollment,
   forgetStoredSession,
   refreshEnrollment,
   refreshEnrollmentFacts,
@@ -156,7 +157,7 @@ export async function loadEnrollChoicesCacheFirst(userId: string): Promise<Enrol
 
 export async function enroll(userId: string, payload: EnrollProgramPayload): Promise<void> {
   await enrollProgram(payload);
-  forgetEnrollment(userId);
+  outdateStoredEnrollment(deviceStorage(), userId);
 }
 
 export function forgetEnrollment(userId: string): void {
