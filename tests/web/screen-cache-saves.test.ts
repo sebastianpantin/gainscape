@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from './memory-storage.ts';
 
@@ -41,6 +42,8 @@ const { loadProfileCacheFirst, fetchProfile } = await import('../../web/src/lib/
 const { fetchPrograms, deleteProgram, saveProgram } = await import('../../web/src/lib/programs/programs.ts');
 const { loadStanding } = await import('../../web/src/lib/progress/standing-data.ts');
 const { loadCollectionCacheFirst } = await import('../../web/src/lib/collection/collection-data.ts');
+const { collectionQuery } = await import('../../web/src/lib/query/queries.ts');
+const { fetchExercises } = await import('../../web/src/lib/exercises/catalog.ts');
 const { profileCache } = await import('../../web/src/offline/profile-cache.ts');
 const { programListCache } = await import('../../web/src/offline/program-list-cache.ts');
 const { standingCache } = await import('../../web/src/offline/standing-cache.ts');
@@ -228,7 +231,7 @@ describe('saving screen caches after an online load', () => {
         },
       ],
     };
-    await loadCollectionCacheFirst(USER_ID);
+    await loadCollectionCacheFirst(USER_ID, () => fetchExercises({ includeArchived: true }));
     const saved = collectionCache.read(storage, USER_ID);
     expect(saved?.exercises.map((exercise) => [exercise.id, exercise.archived])).toEqual([
       ['bench', false],
@@ -237,6 +240,15 @@ describe('saving screen caches after an online load', () => {
     expect(saved?.rows.repMaxes).toEqual([
       { exercise_id: 'old-press', reps: 5, load_kg: '60', exact_set_id: 'set-1', achieved_at: '2026-10-01T10:00:00Z' },
     ]);
+  });
+
+  it('shows the saved collection with a notice when only the exercise list fails to load', async () => {
+    server.tables = { exercises: [exerciseRow('bench', null)] };
+    await new QueryClient().fetchQuery(collectionQuery(USER_ID));
+    server.tables = { exercises: { error: { message: 'exercises are down' } } };
+    const load = await new QueryClient().fetchQuery(collectionQuery(USER_ID));
+    expect(load).toMatchObject({ fromCache: true, offline: false, problem: 'exercises are down' });
+    expect(load.loaded.exercises.map((exercise) => exercise.id)).toEqual(['bench']);
   });
 });
 

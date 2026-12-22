@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { readChangelog } from './build/changelog.ts';
 import { previewPort, webPort } from './build/ports.ts';
+import { preconnectPlugin } from './build/preconnect-plugin.ts';
 import { serviceWorkerPlugin } from './build/service-worker-plugin.ts';
 
 const localSupabaseApi = `http://127.0.0.1:${process.env.SUPABASE_API_PORT ?? 54321}`;
@@ -12,6 +13,10 @@ const localSupabaseApi = `http://127.0.0.1:${process.env.SUPABASE_API_PORT ?? 54
 const supabaseProxy = {
   '/sb': { target: localSupabaseApi, changeOrigin: true, rewrite: (path: string) => path.replace(/^\/sb/, '') },
 };
+
+const LEFT_OUT_SUPABASE_CLIENTS = fileURLToPath(
+  new URL('./src/lib/platform/left-out-supabase-clients.ts', import.meta.url),
+);
 
 const VENDOR_CHUNKS = [
   {
@@ -36,8 +41,16 @@ function appBuild(): string {
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [react(), ...(process.env.GAINSCAPE_PLAIN_HTTP ? [] : [basicSsl()]), serviceWorkerPlugin()],
-  resolve: { tsconfigPaths: true },
+  plugins: [
+    react(),
+    ...(process.env.GAINSCAPE_PLAIN_HTTP ? [] : [basicSsl()]),
+    preconnectPlugin(),
+    serviceWorkerPlugin(),
+  ],
+  resolve: {
+    tsconfigPaths: true,
+    alias: { '@supabase/realtime-js': LEFT_OUT_SUPABASE_CLIENTS, '@supabase/storage-js': LEFT_OUT_SUPABASE_CLIENTS },
+  },
   define: { __CHANGELOG__: JSON.stringify(readChangelog()), __APP_BUILD__: JSON.stringify(appBuild()) },
   server: {
     host: true,

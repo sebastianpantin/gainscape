@@ -1,8 +1,9 @@
-import { type ReactNode, type RefObject, useEffect, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { REST_STEP_S, restClock, restLeftFraction, restView } from '../../lib/workout/rest-timer-rules.ts';
 import type { RestTimerControls } from './use-rest-timer.ts';
 
 const TICK_MS = 250;
+const WITH_REST_TIMER = 'with-rest-timer';
 
 interface RestTimerBarProps extends RestTimerControls {
   focusAfterStop: () => HTMLElement | null;
@@ -23,6 +24,14 @@ export function RestTimerBar({
   const now = Math.max(tickedAt, changedAt);
   const view = restView(timer, now);
   const showing = view.kind !== 'idle';
+  const section = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const finishBar = section.current?.parentElement;
+    if (!showing || !finishBar) return;
+    finishBar.classList.add(WITH_REST_TIMER);
+    return () => finishBar.classList.remove(WITH_REST_TIMER);
+  }, [showing]);
 
   useEffect(() => {
     if (!showing) return;
@@ -45,7 +54,7 @@ export function RestTimerBar({
   return (
     <>
       {prompt?.(moveFocusOn)}
-      <section className={resting ? 'rest-timer' : 'rest-timer over'} aria-label="Rest timer">
+      <section ref={section} className={resting ? 'rest-timer' : 'rest-timer over'} aria-label="Rest timer">
         <span className="visually-hidden" role="status">
           {resting ? '' : 'Rest over'}
         </span>
@@ -68,7 +77,7 @@ export function RestTimerBar({
         )}
         {leftFraction !== null && (
           <span className="rest-progress" aria-hidden="true">
-            <span style={{ width: `${leftFraction * 100}%` }} />
+            <span style={{ transform: `translateX(${leftFraction * 100}%)` }} />
           </span>
         )}
         <button

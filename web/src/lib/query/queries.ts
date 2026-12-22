@@ -1,6 +1,6 @@
 import { type LastLoggedWeights } from '@domain/index.ts';
 import { infiniteQueryOptions, type QueryClient, queryOptions } from '@tanstack/react-query';
-import { type CacheFirstLoad } from '../../offline/cache-first.ts';
+import { type CacheFirstLoad, liveOnly } from '../../offline/cache-first.ts';
 import { finishOutcomeLoot } from '../../offline/finish-outcome.ts';
 import { savedExerciseList } from '../../offline/collection-cache.ts';
 import { fetchBodyweightTrend } from '../progress/bodyweight-trend.ts';
@@ -39,7 +39,6 @@ import { fetchRecentSets } from '../progress/recovery.ts';
 import { type FeedCursor, feedCursor } from '../social/social-rules.ts';
 import { fetchWeeklyGoalStatus } from '../progress/weekly-goal.ts';
 import { fetchLiftGoals } from '../progress/lift-goals.ts';
-import { fetchLastImportAt, fetchReviewContext } from '../garmin/garmin-import.ts';
 import type { ReviewRange } from '../garmin/review-context-rules.ts';
 import { loadQuestsCacheFirst } from '../quests/quests.ts';
 import { type QuestLog } from '../quests/quest-rules.ts';
@@ -100,7 +99,11 @@ export function programsQuery(userId: string) {
 }
 
 export function collectionQuery(userId: string) {
-  return queryOptions({ queryKey: ['collection', userId] as const, queryFn: () => loadCollectionCacheFirst(userId) });
+  return queryOptions({
+    queryKey: ['collection', userId] as const,
+    queryFn: ({ client }) =>
+      loadCollectionCacheFirst(userId, async () => liveOnly(await client.fetchQuery(exerciseListLoadQuery(userId)))),
+  });
 }
 
 function completionPercent({ loaded }: CacheFirstLoad<Collection>): number {
@@ -284,14 +287,14 @@ export function liftGoalsQuery(userId: string) {
 export function garminLastImportQuery(userId: string) {
   return queryOptions({
     queryKey: ['garmin-import', userId, 'last'] as const,
-    queryFn: () => fetchLastImportAt(),
+    queryFn: async () => (await import('../garmin/garmin-import.ts')).fetchLastImportAt(),
   });
 }
 
 export function garminImportReviewQuery(userId: string, range: ReviewRange | null) {
   return queryOptions({
     queryKey: ['garmin-import', userId, 'review', range?.from ?? null, range?.to ?? null] as const,
-    queryFn: () => fetchReviewContext(range),
+    queryFn: async () => (await import('../garmin/garmin-import.ts')).fetchReviewContext(range),
     staleTime: 0,
   });
 }

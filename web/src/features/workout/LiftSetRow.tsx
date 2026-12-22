@@ -4,6 +4,7 @@ import { updateSet } from '../../lib/workout/exercise-edit-rules.ts';
 import { barbellPlates, barbellPlatesText } from '../../lib/workout/plate-rules.ts';
 import { stopsRestForWarmup } from '../../lib/workout/rest-timer-rules.ts';
 import { nextInRound } from '../../lib/workout/superset-rules.ts';
+import { useLatestCallbacks } from '../../lib/ui/use-latest-callbacks.ts';
 import { shownWeight } from '../../lib/units.ts';
 import { type DraftSet, type LiftDraftExercise } from '../../offline/draft-format.ts';
 import { toggleSetDone } from '../../offline/draft-edits.ts';
@@ -40,6 +41,22 @@ export function LiftSetRow({
   const startRestAfter = (changes: Partial<Omit<DraftSet, 'id'>>) => {
     if (restStartsAfterChange(draft, exerciseIndex, set, changes)) rest.start(set.id, exercise.exerciseId, compound);
   };
+  const callbacks = useLatestCallbacks({
+    onDoneFocused: () => lift.onFocusSet(null),
+    onChange: (changes: Partial<Omit<DraftSet, 'id'>>) => {
+      startRestAfter(changes);
+      if (stopsRestForWarmup(set, changes, rest.timer)) rest.stop();
+      actions.editSet(set.id, place, (latest) => updateSet(latest, exerciseIndex, set.id, changes));
+    },
+    menuRef: (button: HTMLButtonElement | null) => actions.focusTarget(set.id)(button),
+    onTouched: () => actions.touchSet(set.id),
+    onRemove: () => actions.removeSetAt(exerciseIndex, set.id),
+    onToggleDone: () => {
+      startRestAfter({ done: !set.done });
+      lift.onFocusSet(set.done ? null : (nextInRound(draft, exerciseIndex, set.id)?.setId ?? null));
+      actions.editSet(set.id, place, (latest) => toggleSetDone(latest, exerciseIndex, set.id));
+    },
+  });
   return (
     <SetRow
       setNumber={setIndex + 1}
@@ -66,19 +83,7 @@ export function LiftSetRow({
       rowLabel={rowLabel}
       current={lift.currentSetId === set.id}
       focusDone={lift.focusSetId === set.id}
-      onDoneFocused={() => lift.onFocusSet(null)}
-      onChange={(changes) => {
-        startRestAfter(changes);
-        if (stopsRestForWarmup(set, changes, rest.timer)) rest.stop();
-        actions.editSet(set.id, place, (latest) => updateSet(latest, exerciseIndex, set.id, changes));
-      }}
-      menuRef={actions.focusTarget(set.id)}
-      onRemove={() => actions.removeSetAt(exerciseIndex, set.id)}
-      onToggleDone={() => {
-        startRestAfter({ done: !set.done });
-        lift.onFocusSet(set.done ? null : (nextInRound(draft, exerciseIndex, set.id)?.setId ?? null));
-        actions.editSet(set.id, place, (latest) => toggleSetDone(latest, exerciseIndex, set.id));
-      }}
+      {...callbacks}
     />
   );
 }

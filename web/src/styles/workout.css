@@ -797,32 +797,32 @@ html:has(.finish-bar) {
   z-index: 5;
 }
 
-.finish-bar:has(> .rest-timer) {
+.finish-bar.with-rest-timer {
   flex-flow: row wrap;
   align-items: center;
   padding-block: var(--space-1);
 }
 
-.finish-bar:has(> .rest-timer) > * {
+.finish-bar.with-rest-timer > * {
   flex: 1 1 100%;
 }
 
-.finish-bar:has(> .rest-timer) > .rest-timer {
+.finish-bar.with-rest-timer > .rest-timer {
   position: static;
   flex: 1 1 auto;
 }
 
-.finish-bar:has(> .rest-timer) .rest-progress {
+.finish-bar.with-rest-timer .rest-progress {
   inset: 0 0 auto;
 }
 
-.finish-bar:has(> .rest-timer) > .button.big {
+.finish-bar.with-rest-timer > .button.big {
   flex: 0 1 auto;
   min-height: var(--tap-target);
   font-size: var(--font-size-md);
 }
 
-.finish-bar:has(> .rest-timer) .finish-word {
+.finish-bar.with-rest-timer .finish-word {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -912,17 +912,18 @@ html:has(.finish-bar) {
   left: calc(var(--space-3) * -1);
   right: calc(var(--space-3) * -1);
   height: var(--space-1);
-  background: var(--color-well);
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, var(--color-xp) 0 6px, var(--color-xp-dark) 6px 8px);
 }
 
 .rest-progress span {
   display: block;
   height: 100%;
-  background: repeating-linear-gradient(90deg, var(--color-xp) 0 6px, var(--color-xp-dark) 6px 8px);
-  transition: width 250ms linear;
+  background: var(--color-well);
+  transition: transform 250ms linear;
 }
 
-.rest-timer.over .rest-progress span {
+.rest-timer.over .rest-progress {
   background: repeating-linear-gradient(90deg, var(--color-accent) 0 6px, var(--color-accent-dark) 6px 8px);
 }
 

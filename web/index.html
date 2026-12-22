@@ -120,7 +120,13 @@
     <title>Gainscape</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="screen stack" aria-busy="true">
+        <div class="skeleton skeleton-title" aria-hidden="true"></div>
+        <p class="visually-hidden" role="status">Loading…</p>
+        <div class="skeleton skeleton-panel" aria-hidden="true"></div>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

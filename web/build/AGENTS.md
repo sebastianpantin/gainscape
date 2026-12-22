@@ -5,7 +5,7 @@
 
 ## Purpose
 
-Node-side build tooling for the PWA: port resolution shared by Vite and Playwright (`ports.ts`), the reader of `web/changelog.yaml` (`changelog.ts`), and the Vite plugin that hashes the finished `web/dist/` into a precache manifest and compiles `sw.js` from `src/sw/` (`service-worker-plugin.ts`). It also builds the kill switch for `make sw-kill-switch`.
+Node-side build tooling for the PWA: port resolution shared by Vite and Playwright (`ports.ts`), the reader of `web/changelog.yaml` (`changelog.ts`), and the Vite plugin that hashes the finished `web/dist/` into a precache manifest and compiles `sw.js` from `src/sw/` (`service-worker-plugin.ts`). `preconnect-plugin.ts` adds a `preconnect` to a hosted Supabase, so its DNS and TLS round trips run while the scripts download. It also builds the kill switch for `make sw-kill-switch`.
 
 ## Rules and gotchas
 
@@ -19,6 +19,7 @@ Node-side build tooling for the PWA: port resolution shared by Vite and Playwrig
 
 ## Testing
 
+- `tests/web/first-paint.test.ts` covers `preconnect-plugin.ts`.
 - `tests/web/changelog-file.test.ts` covers `changelog.ts`; `tests/deploy/changelog-node-load.test.ts` the plain Node load.
 - `ports.ts` and the plugin are covered end to end by `e2e/pwa/` (`make e2e-pwa`, stack). Put new decision logic in `src/pwa/shell-rules.ts` with a test in `tests/web/shell-rules.test.ts` first.
 

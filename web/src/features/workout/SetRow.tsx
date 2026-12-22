@@ -1,8 +1,9 @@
-import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
+import { memo, type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
 import { DEFAULT_BALANCE, MAX_SET_LOAD_KG } from '@domain/index.ts';
 import { NumberTextField } from '../../components/NumberTextField.tsx';
 import type { LoadType } from '../../lib/exercises/catalog-rules.ts';
 import { assumedEffort } from '../../lib/workout/effort-labels.ts';
+import { sameProps } from '../../lib/ui/same-props-rules.ts';
 import { GLOSSARY } from '../../lib/ui/glossary.ts';
 import type { EffortInputMode, UnitPref } from '../../lib/profile/profile.ts';
 import {
@@ -51,6 +52,7 @@ interface SetRowProps {
   backoff: BackoffSuggestion | null;
   onChange: (changes: Partial<Omit<DraftSet, 'id'>>) => void;
   menuRef: Ref<HTMLButtonElement>;
+  onTouched?: () => void;
   onRemove: () => void;
   onToggleDone: () => void;
   doneLabel?: string;
@@ -184,7 +186,7 @@ function LastSet({ last, set, loadType, unit, setNumber, onChange }: LastSetProp
   );
 }
 
-export function SetRow({
+export const SetRow = memo(function SetRow({
   setNumber,
   loadType,
   set,
@@ -199,6 +201,7 @@ export function SetRow({
   backoff,
   onChange,
   menuRef,
+  onTouched,
   onRemove,
   onToggleDone,
   doneLabel = `Done set ${setNumber}`,
@@ -235,7 +238,13 @@ export function SetRow({
     .filter((name) => name !== null)
     .join(' ');
   return (
-    <li ref={row} className={rowClass} aria-label={rowLabel} aria-current={current ? 'step' : undefined}>
+    <li
+      ref={row}
+      className={rowClass}
+      aria-label={rowLabel}
+      aria-current={current ? 'step' : undefined}
+      onFocus={onTouched}
+    >
       <span className="set-number">
         {setNumber}
         {set.isWarmup && (
@@ -347,4 +356,4 @@ export function SetRow({
       />
     </li>
   );
-}
+}, sameProps);

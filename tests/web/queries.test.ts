@@ -5,7 +5,20 @@ import { MemoryStorage } from './memory-storage.ts';
 import type { LiftExercise } from '../../web/src/lib/exercises/catalog-rules.ts';
 import type { Collection } from '../../web/src/lib/collection/collection-data.ts';
 
-vi.mock('../../web/src/lib/platform/supabase.ts', () => ({ supabase: {} }));
+const server = vi.hoisted(() => ({ requested: [] as string[] }));
+
+vi.mock('../../web/src/lib/platform/supabase.ts', () => ({
+  supabase: {
+    from: (table: string) => {
+      server.requested.push(table);
+      const query: Record<string, unknown> = {
+        then: (resolve: (result: unknown) => unknown) => Promise.resolve(resolve({ data: [], error: null })),
+      };
+      for (const method of ['select', 'eq', 'order', 'abortSignal']) query[method] = () => query;
+      return query;
+    },
+  },
+}));
 
 const {
   collectionPercentQuery,
@@ -116,6 +129,22 @@ describe('profile reads', () => {
     const load = { loaded: profile, fromCache: false } as const;
     expect(preferences.select?.(load)).toEqual({ unitPref: 'lb', effortInputMode: 'rir' });
     expect(bodyweight.select?.(load)).toBe(82.5);
+  });
+});
+
+describe('collectionQuery', () => {
+  it('shares the exercise list the Train tab is already loading, and asks again only once that list is stale', async () => {
+    server.requested = [];
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+    await Promise.all([
+      queryClient.fetchQuery(exerciseListLoadQuery(USER_ID)),
+      queryClient.fetchQuery(collectionQuery(USER_ID)),
+    ]);
+    expect(server.requested.filter((table) => table === 'exercises')).toHaveLength(1);
+
+    await queryClient.invalidateQueries({ queryKey: ['exercises'] });
+    await queryClient.fetchQuery({ ...collectionQuery(USER_ID), staleTime: 0 });
+    expect(server.requested.filter((table) => table === 'exercises')).toHaveLength(2);
   });
 });
 

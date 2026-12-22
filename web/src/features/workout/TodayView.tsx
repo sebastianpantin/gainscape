@@ -2,14 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { type Exercise } from '../../lib/exercises/catalog-rules.ts';
 import { deviceStorage } from '../../lib/platform/keyed-store.ts';
-import { savedEnrollment } from '../../lib/programs/enrollment.ts';
 import {
   dismissFollowCard,
   featuredPrograms,
   isFollowCardDismissed,
   showsFollowProgramCard,
 } from '../../lib/programs/follow-card.ts';
-import { templateListEntries } from '../../lib/programs/program-enroll-rules.ts';
+import { type ProgramTemplateRow, templateListEntries } from '../../lib/programs/program-enroll-rules.ts';
 import {
   type ActiveProgram,
   hasProgramDayToStart,
@@ -17,7 +16,7 @@ import {
 } from '../../lib/programs/program-today-rules.ts';
 import { type UnitPref } from '../../lib/profile/profile.ts';
 import { type StandingState } from '../../lib/progress/standing.ts';
-import { profileQuery, programTemplatesQuery, trainingDaysQuery } from '../../lib/query/queries.ts';
+import { profileQuery, trainingDaysQuery } from '../../lib/query/queries.ts';
 import { localDateIn, monthKey } from '../../lib/ui/date-bucket-rules.ts';
 import { type DraftNotice } from '../../offline/draft-session.ts';
 import { InstallCard } from '../../pwa/InstallCard.tsx';
@@ -46,6 +45,7 @@ interface TodayViewProps {
   unit: UnitPref;
   program: ActiveProgram;
   programLoadStatus: ProgramLoadStatus;
+  templates: readonly ProgramTemplateRow[];
   start: ReturnType<typeof useWorkoutStart>;
   onboarding: { open: boolean; finish: () => void };
   onFreestyleFromOnboarding: () => void;
@@ -60,15 +60,14 @@ export function TodayView({
   unit,
   program,
   programLoadStatus,
+  templates,
   start,
   onboarding,
   onFreestyleFromOnboarding,
 }: TodayViewProps) {
   const startButton = useRef<HTMLButtonElement>(null);
   const [followCardDismissed, setFollowCardDismissed] = useState(() => isFollowCardDismissed(deviceStorage(), userId));
-  const [savedTemplates] = useState(() => savedEnrollment(userId).templates);
-  const liveTemplates = useQuery(programTemplatesQuery(userId));
-  const featured = featuredPrograms(templateListEntries(liveTemplates.data ?? savedTemplates));
+  const featured = featuredPrograms(templateListEntries(templates));
   const followCardShown = showsFollowProgramCard(programLoadStatus, followCardDismissed, featured);
   const now = new Date();
   const timezone = useQuery(profileQuery(userId)).data?.loaded.timezone;
