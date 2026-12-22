@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { type Exercise, isLiftExercise } from '../../lib/exercises/catalog-rules.ts';
 import { firstSetFromLastSession } from '../../lib/history/last-session-rules.ts';
 import { deviceStorage } from '../../lib/platform/keyed-store.ts';
@@ -59,6 +60,9 @@ export function useWorkoutCommands({
   const { showToast } = useToast();
   const { focusTarget, focusAfterNextChange } = useFocusAfterRemoval(draft?.exercises ?? null);
 
+  const touchedSetIds = useRef(new Set<string>());
+  const touchSet = (setId: string) => void touchedSetIds.current.add(setId);
+
   const cardKeys = draft?.exercises.map((exercise) => exercise.clientId) ?? [];
   if (swappingKey !== null && !cardKeys.includes(swappingKey)) setSwappingKey(null);
   if (confirmingRemoveKey !== null && !cardKeys.includes(confirmingRemoveKey)) setConfirmingRemoveKey(null);
@@ -109,7 +113,8 @@ export function useWorkoutCommands({
     const original = addedExercise?.modality === 'lift' ? addedExercise.sets[0] : undefined;
     if (known || original === undefined) return;
     const seed = firstSetFromLastSession((await recentSessions.loadFor(exercise.id))?.[0], exercise.loadType);
-    if (seed) updateDraft((latest) => seedUntouchedSet(latest, exerciseIndex, original, seed));
+    if (seed && !touchedSetIds.current.has(original.id))
+      updateDraft((latest) => seedUntouchedSet(latest, exerciseIndex, original, seed));
   };
 
   const toggleSwap = (exerciseIndex: number) =>
@@ -162,6 +167,7 @@ export function useWorkoutCommands({
   const cardActions: ExerciseCardActions = {
     edit,
     editSet,
+    touchSet,
     removeExerciseAt,
     removeSetAt,
     focusTarget,

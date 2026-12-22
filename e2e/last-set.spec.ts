@@ -1,4 +1,4 @@
-import { type Locator } from '@playwright/test';
+import { type Locator, type Page, type Route } from '@playwright/test';
 import { expectTouchTargets } from './support/a11y.ts';
 import { expect, test } from './support/fixtures.ts';
 import {
@@ -19,6 +19,54 @@ function weightOf(row: Locator): Locator {
 function repsOf(row: Locator): Locator {
   return row.getByRole('spinbutton', { name: /^Reps, set \d+$/ });
 }
+
+async function startBenchBeforeLastSessionLoads(page: Page, prefix: string) {
+  await register(page, uniqueUsername(prefix));
+  await logWorkout(page, () => logExercise(page, 'bench', 'Barbell Bench Press', [{ weightKg: 70, reps: 5 }]));
+  await openTab(page, 'Train');
+  await page.reload();
+  const held: Route[] = [];
+  await page.route('**/rpc/recent_lift_sets*', (route) => void held.push(route));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  const bench = await addExercise(page, 'bench', 'Barbell Bench Press');
+  const row = setRow(bench, 1);
+  await expect(weightOf(row)).toHaveValue('20');
+  await expect.poll(() => held.length).toBe(2);
+  const lastSessionArrives = async () => {
+    await Promise.all(held.map((route) => route.continue()));
+    await Promise.all(held.map(async (route) => (await route.request().response())?.finished()));
+    await expect(row.getByRole('button', { name: /^Last / })).toBeVisible();
+  };
+  return { row, lastSessionArrives };
+}
+
+test('last session arriving after a tap on the weight field never adds to the typed weight', async ({ page }) => {
+  const { row, lastSessionArrives } = await startBenchBeforeLastSessionLoads(page, 'ls_tap');
+  await weightOf(row).focus();
+  await lastSessionArrives();
+  await page.keyboard.type('60');
+  await expect(weightOf(row)).toHaveValue('60');
+  await weightOf(row).blur();
+  await expect(weightOf(row)).toHaveValue('60');
+});
+
+test('last session never replaces a weight the lifter typed, even one equal to the starting weight', async ({
+  page,
+}) => {
+  const { row, lastSessionArrives } = await startBenchBeforeLastSessionLoads(page, 'ls_same');
+  await weightOf(row).fill('20');
+  await weightOf(row).blur();
+  await lastSessionArrives();
+  await repsOf(row).fill('9');
+  await expect(repsOf(row)).toHaveValue('9');
+  await expect(weightOf(row)).toHaveValue('20');
+});
+
+test('last session still fills a first set nobody touched', async ({ page }) => {
+  const { row, lastSessionArrives } = await startBenchBeforeLastSessionLoads(page, 'ls_fill');
+  await lastSessionArrives();
+  await expect(weightOf(row)).toHaveValue('70');
+});
 
 test('a weight far above last time asks to be checked', async ({ page }) => {
   await register(page, uniqueUsername('ls_check'));
