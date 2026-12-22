@@ -14,7 +14,7 @@ The Train tab at `/`. It logs a workout as an offline-first draft (`../../offlin
 - Lift cards: `LiftExerciseCard.tsx` (one lift), `LiftSupersetCard.tsx` (a group, around `SupersetCard`), both built from `LiftExerciseIntro.tsx` and `LiftSetRow.tsx`. They read everything from one `LiftCardContext` prop (`lift-card-context.ts`), as the cardio and hold cards read `ExerciseCardActions`.
 - Pure rules: `*-rules.ts`, `workout-help.ts`, `xp-preview.ts` and `record-preview.ts`, each tested in `tests/web/<name>.test.ts`. `workout-rules.ts` holds the finish and saving text, counts and steps.
 - Hooks are `use-*.ts`. `use-finish-sync.ts` is a thin adapter over `offline/finish-retries.ts`, `finish-lock.ts` and `finish-outcome.ts`, and wires the live `FinishIo`.
-- Rows: `SetRow.tsx` (lifts), `HoldSetRow.tsx`, `CardioSetRow.tsx` with `BoutFields.tsx`; history reuses their field exports. `SupersetCard.tsx` is presentational (the screen passes `renderCell`). `SetRow` skips renders on equal props: pass callbacks through `useLatestCallbacks`, or every row re-renders on each edit.
+- Rows: `SetRow.tsx` (lifts), `HoldSetRow.tsx`, `CardioSetRow.tsx` with `BoutFields.tsx`; history reuses their field exports. `SupersetCard.tsx` is presentational (the screen passes `renderCell`). `SetRow` skips renders on equal props: pass callbacks through `useLatestCallbacks`, or every edit renders every row.
 - `ActiveWorkoutBar.tsx` is mounted by `App.tsx` on every route except `/` and `/reveal`.
 - `WorkoutClock.tsx` (the elapsed time in `.finish-bar`) ticks itself once a second so the screen does not re-render; its `timer` name changes once a minute and nothing announces the ticks.
 
@@ -33,7 +33,7 @@ The Train tab at `/`. It logs a workout as an offline-first draft (`../../offlin
 - `workoutHelpKeys` reads only session-stable inputs, never set efforts, done flags, values or previews, so logging never adds or removes the help row. A fast-check property enforces this.
 - Back-off chip (`lib/workout/backoff-rules.ts`): the heaviest done, rated working set (ties: latest) gives `e1RM × chart % at RPE − 1`, rounded down to the unit step, on the first not-done working row after it, in place of the Last chip, hidden once the row already holds that weight and reps; fills weight and the top set's reps. Off on any set with a program prescription (the program owns loads), off the RPE chart (reps 1–6) and unless the logged top set is RPE 8–10 (RPE − 1 must stay on the chart, 7–10), and for non-external loads.
 - `lastSetForRow` gives warm-up rows no last value, because `recent_lift_sets` returns working sets only. Done rows never offer the "Last" fill, so one tap cannot overwrite a logged set.
-- Adding an exercise never waits for last-session values. Known values seed the first set. Otherwise `seedUntouchedSet` fills it later, only if it is still untouched. Focus counts as a touch: a late value drops the field’s selection, so 60 became 7060.
+- Adding an exercise never waits for last-session values. Known values seed the first set. Otherwise `seedUntouchedSet` fills it later, only if it is still untouched. Focus counts as a touch: a late 70 unselects the field, so 60 became 7060.
 - In a superset, the rest timer starts only after the round's last exercise (`restsAfter`). Done moves focus to the next exercise in the round.
 - Rest timer:
   - State lives in `../../lib/workout/rest-timer-store.ts`. Re-read it before every write; tabs follow it through the `storage` event.
