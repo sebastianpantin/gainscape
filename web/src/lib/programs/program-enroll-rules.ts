@@ -15,12 +15,12 @@ import {
 } from '@domain/index.ts';
 import { roundPrescribedLoad } from '@domain/load-rounding.ts';
 import { loadRatioAtFailure } from '@domain/math.ts';
-import { type LastLoggedSet } from '../../offline/draft-edits.ts';
+import type { LastLoggedSet } from '../../offline/draft-edits.ts';
 import { formatCount } from '../format.ts';
 import { capitalized } from '../names.ts';
 import { type Parsed } from '../parsed.ts';
 import { columnsOf } from '../rows.ts';
-import { type WeeklyExerciseSetRow } from '../stats/volume-history-rules.ts';
+import type { WeeklyExerciseSetRow } from '../stats/volume-history-rules.ts';
 import { parsedDecimal, shownWeight } from '../units.ts';
 
 export const UPDATE_APP_TEXT = 'Update the app to use this program';

@@ -24,7 +24,7 @@ import { loadProfileCacheFirst, type Profile } from '../profile/profile.ts';
 import { type Preferences } from '../profile/preferences.ts';
 import { loadEnrollChoicesCacheFirst, loadProgramTemplatesCacheFirst } from '../programs/enrollment.ts';
 import { fetchLastLoggedSets, loadProgramsCacheFirst } from '../programs/programs.ts';
-import { type LastLoggedSet } from '../../offline/draft-edits.ts';
+import type { LastLoggedSet } from '../../offline/draft-edits.ts';
 import {
   FEED_PAGE_SIZE,
   fetchCollectionView,
