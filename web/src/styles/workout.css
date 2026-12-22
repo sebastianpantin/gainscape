@@ -1461,3 +1461,7 @@ html:has(.finish-bar) {
     transform: translateY(1px);
   }
 }
+
+.button.program-start {
+  min-height: calc(2lh + 2 * var(--border-width));
+}
