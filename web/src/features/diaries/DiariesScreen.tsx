@@ -102,8 +102,10 @@ function LoadedDiaries({ userId, facts, claimedKeys, profile, notice }: LoadedDi
       {!facts.bodyweightKnown && (
         <p className="notice">
           <span>
-            Some tasks are measured against your bodyweight. <Link to="/profile/edit">Set your bodyweight</Link> to
-            track them.
+            Some tasks are measured against your bodyweight.{' '}
+            <Link className="tap-link" to="/profile/edit">
+              Set your bodyweight
+            </Link>
           </span>
         </p>
       )}
