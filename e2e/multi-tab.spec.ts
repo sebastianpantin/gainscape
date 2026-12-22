@@ -19,6 +19,21 @@ test('an edit in one tab shows up in the other without a reload', async ({ conte
   await expect(setRow(second, 1).getByRole('spinbutton', { name: /^Reps, set \d+$/ })).toHaveValue('5');
 });
 
+test('a weight changed in one tab never mixes with the weight typed in the other', async ({ context, page }) => {
+  await register(page, uniqueUsername('mt_type'));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await logExercise(page, 'bench', 'Barbell Bench Press', [{ weightKg: 60, reps: 5 }]);
+  const second = await context.newPage();
+  await second.goto('/');
+  const weightIn = (tab: Page) => setRow(tab, 1).getByRole('spinbutton', { name: /^Weight in kg, set \d+$/ });
+
+  await weightIn(second).focus();
+  await weightIn(page).fill('70');
+  await expect(weightIn(second)).toHaveValue('70');
+  await second.keyboard.type('80');
+  await expect(weightIn(second)).toHaveValue('80');
+});
+
 test('Finish in one tab sends exactly one request and the other tab follows', async ({ context, page }) => {
   const username = uniqueUsername('mt_b');
   await register(page, username);
