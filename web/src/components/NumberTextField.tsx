@@ -8,6 +8,7 @@ import {
   typedNumberChange,
   type TypedNumberText,
 } from '../lib/ui/number-field-rules.ts';
+import { useReplaceUntilTyped } from '../lib/ui/use-replace-until-typed.ts';
 
 interface NumberTextFieldProps {
   label: ReactNode;
@@ -48,12 +49,14 @@ export function NumberTextField({
   const savedAsId = useId();
   const range = { lowest, highest, wholeNumber };
   const shown = shownNumberText(typed, value);
+  const { input, startReplacing, stopReplacing, stopReplacingOnCaretKey } = useReplaceUntilTyped(shown.text);
   const enterKeyHint = enterKeyHintFor(lastInGroup);
   return (
     <>
       <label className="compact-field">
         <span className="field-caption">{label}</span>
         <input
+          ref={input}
           type="text"
           role="spinbutton"
           aria-label={accessibleName}
@@ -70,21 +73,27 @@ export function NumberTextField({
           value={shown.text}
           onFocus={(event) => {
             keepSelectionOnMouseUp.current = true;
+            startReplacing();
             event.currentTarget.select();
           }}
           onMouseUp={(event) => {
-            if (!keepSelectionOnMouseUp.current) return;
+            if (!keepSelectionOnMouseUp.current) {
+              stopReplacing();
+              return;
+            }
             keepSelectionOnMouseUp.current = false;
             event.preventDefault();
             event.currentTarget.select();
           }}
           onChange={(event) => {
+            stopReplacing();
             const change = typedNumberChange(event.target.value, value, range);
             if (change.commit !== null) onCommit(change.commit);
             setTyped(change.typed);
           }}
           onKeyDown={(event) => {
             keepSelectionOnMouseUp.current = false;
+            stopReplacingOnCaretKey(event);
             if (event.key === 'Enter') {
               event.preventDefault();
               if (enterKeyHint === 'next') focusFieldAfter(event.currentTarget);
@@ -103,6 +112,7 @@ export function NumberTextField({
           }}
           onBlur={() => {
             keepSelectionOnMouseUp.current = false;
+            stopReplacing();
             setTyped(null);
           }}
         />
