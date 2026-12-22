@@ -1,4 +1,5 @@
-import { isoTimestamp, type JsonValue, nullableNumber, type Transaction } from '../db.ts';
+import { type Read, readTogether, writeTogether } from '../batch.ts';
+import { type DbRow, isoTimestamp, type JsonValue, nullableNumber, type Transaction } from '../db.ts';
 import {
   type FeedExercise,
   feedEventsForSession,
@@ -6,7 +7,6 @@ import {
   type ItemRarityRank,
   type LoadType,
   type QuestEventDraft,
-  type SessionSummary,
 } from '../domain/index.ts';
 
 interface EventRow {
@@ -18,29 +18,36 @@ interface EventRow {
   payload: Record<string, string | number | null>;
 }
 
+function identityRows(rows: DbRow[]): DbRow[] {
+  return rows;
+}
+
+function feedSourceReads(tx: Transaction, userId: string, sessionIds: string[]) {
+  const summaryEntries = (key: 'prs' | 'drops', idField: string) => tx`
+    select (entry ->> ${idField})::uuid
+    from public.sessions s
+    cross join lateral jsonb_array_elements(coalesce(s.summary -> ${key}, '[]'::jsonb)) as entry
+    where s.user_id = ${userId} and s.id = any(${sessionIds}::uuid[])`;
+  const rowsOf = (query: Read<DbRow[]>['query']): Read<DbRow[]> => ({ query, parse: identityRows });
+  return [
+    rowsOf(tx`
+      select id, summary, ended_at from public.sessions
+      where user_id = ${userId} and id = any(${sessionIds}::uuid[])`),
+    rowsOf(tx`
+      select id, session_id, effective_load_kg
+      from public.sets
+      where user_id = ${userId} and session_id = any(${sessionIds}::uuid[]) and not is_warmup`),
+    rowsOf(tx`
+      select id, owner_user_id, load_type from public.exercises
+      where id in (${summaryEntries('prs', 'exerciseId')}) and (owner_user_id is null or owner_user_id = ${userId})`),
+    rowsOf(tx`select id, rarity from public.items where id in (${summaryEntries('drops', 'itemId')})`),
+  ] as const;
+}
+
 export async function syncSessionEvents(tx: Transaction, userId: string, sessionIds: readonly string[]): Promise<void> {
   if (sessionIds.length === 0) return;
   const ids = [...sessionIds];
-  const [sessions, setRows] = await Promise.all([
-    tx`
-      select id, summary, ended_at from public.sessions
-      where user_id = ${userId} and id = any(${ids}::uuid[])`,
-    tx`
-      select id, session_id, effective_load_kg
-      from public.sets
-      where user_id = ${userId} and session_id = any(${ids}::uuid[]) and not is_warmup`,
-  ]);
-  const summaries = sessions.map((row) => row.summary as SessionSummary);
-  const exerciseIds = [...new Set(summaries.flatMap((summary) => (summary.prs ?? []).map((pr) => pr.exerciseId)))];
-  const itemIds = [...new Set(summaries.flatMap((summary) => (summary.drops ?? []).map((drop) => drop.itemId)))];
-  const [exerciseRows, itemRows] = await Promise.all([
-    exerciseIds.length === 0
-      ? []
-      : tx`
-          select id, owner_user_id, load_type from public.exercises
-          where id = any(${exerciseIds}::uuid[]) and (owner_user_id is null or owner_user_id = ${userId})`,
-    itemIds.length === 0 ? [] : tx`select id, rarity from public.items where id = any(${itemIds}::uuid[])`,
-  ]);
+  const [sessions, setRows, exerciseRows, itemRows] = await readTogether(tx, feedSourceReads(tx, userId, ids));
 
   const exercises = new Map<string, FeedExercise>(
     exerciseRows.map((row) => [
@@ -69,13 +76,11 @@ export async function syncSessionEvents(tx: Transaction, userId: string, session
       payload: draft.payload,
     })),
   );
-  const keepJson = tx.json(keep as unknown as JsonValue);
-
-  if (keep.length > 0) {
-    await tx`
+  await writeTogether(tx, [
+    tx`
       insert into public.events (user_id, session_id, event_key, type, set_id, occurred_at, payload)
-      select ${userId}, k.session_id, k.event_key, k.type, k.set_id, k.occurred_at, k.payload
-      from jsonb_to_recordset(${keepJson}) as k (
+      select ${userId}::uuid, k.session_id, k.event_key, k.type, k.set_id, k.occurred_at, k.payload
+      from jsonb_to_recordset(${tx.json(keep as unknown as JsonValue)}) as k (
         session_id uuid,
         event_key text,
         type public.event_type,
@@ -90,15 +95,16 @@ export async function syncSessionEvents(tx: Transaction, userId: string, session
           occurred_at = excluded.occurred_at,
           updated_at = now()
       where (events.type, events.set_id, events.payload, events.occurred_at)
-        is distinct from (excluded.type, excluded.set_id, excluded.payload, excluded.occurred_at)`;
-  }
-  await tx`
-    delete from public.events e
-    where e.user_id = ${userId}
-      and e.session_id = any(${ids}::uuid[])
-      and not exists (
-        select 1 from jsonb_to_recordset(${keepJson}) as k (session_id uuid, event_key text)
-        where k.session_id = e.session_id and k.event_key = e.event_key)`;
+        is distinct from (excluded.type, excluded.set_id, excluded.payload, excluded.occurred_at)`,
+    tx`
+      delete from public.events e
+      where e.user_id = ${userId}
+        and e.session_id = any(${ids}::uuid[])
+        and not exists (
+          select 1 from jsonb_to_recordset(${tx.json(keep as unknown as JsonValue)})
+            as k (session_id uuid, event_key text)
+          where k.session_id = e.session_id and k.event_key = e.event_key)`,
+  ]);
 }
 
 export async function insertQuestEvent(

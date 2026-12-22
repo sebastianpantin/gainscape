@@ -4,6 +4,8 @@ export const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, 
 
 export type Transaction = postgres.TransactionSql;
 
+export type SqlFragment = postgres.PendingQuery<postgres.Row[]>;
+
 export type JsonValue = postgres.JSONValue;
 
 export type DbRow = postgres.Row;

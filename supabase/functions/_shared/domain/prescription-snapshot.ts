@@ -11,12 +11,15 @@ const SNAPSHOT_BOUNDS = Object.freeze({
 
 const SNAPSHOT_KEYS: readonly string[] = ['ref', 'weightKg', 'reps', 'minReps', 'amrap'];
 
+const HALF_SURROGATE_PAIR = /\p{Surrogate}/u;
+
 function isStorableRef(ref: unknown): ref is string {
   return (
     typeof ref === 'string' &&
     ref.length >= SNAPSHOT_BOUNDS.refLength.min &&
     ref.length <= SNAPSHOT_BOUNDS.refLength.max &&
-    !ref.includes('\u0000')
+    !ref.includes('\u0000') &&
+    !HALF_SURROGATE_PAIR.test(ref)
   );
 }
 

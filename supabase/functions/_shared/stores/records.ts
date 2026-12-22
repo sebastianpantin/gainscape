@@ -1,4 +1,5 @@
-import { isoTimestamp, type Transaction } from '../db.ts';
+import { type Read, replaceRows } from '../batch.ts';
+import { isoTimestamp, type SqlFragment, type Transaction } from '../db.ts';
 import {
   type BodyweightRepRecord,
   type CardioRecordKind,
@@ -8,54 +9,74 @@ import {
   type RepMaxSlot,
 } from '../domain/index.ts';
 
-export async function loadRecords(
+export function repMaxesRead(
   tx: Transaction,
   userId: string,
   exerciseIds: readonly string[],
-): Promise<RecordState> {
-  const [repMaxRows, bodyweightRows, cardioRows] = await Promise.all([
-    tx`
+): Read<RecordState['repMaxes']> {
+  return {
+    query: tx`
       select exercise_id, reps, load_kg, set_id, achieved_at, exact_set_id
       from public.rep_maxes
       where user_id = ${userId} and exercise_id = any(${exerciseIds as string[]}::uuid[])`,
-    tx`
+    parse: (rows) => {
+      const repMaxes: Record<string, (RepMaxSlot | null)[]> = {};
+      for (const row of rows) {
+        const slots = repMaxes[row.exercise_id] ?? emptyRepMaxSlots();
+        slots[row.reps - 1] = {
+          loadKg: Number(row.load_kg),
+          setId: row.set_id,
+          achievedAt: isoTimestamp(row.achieved_at),
+          exactSetId: row.exact_set_id,
+        };
+        repMaxes[row.exercise_id] = slots;
+      }
+      return repMaxes;
+    },
+  };
+}
+
+export function bodyweightRepsRead(
+  tx: Transaction,
+  userId: string,
+  exerciseIds: readonly string[],
+): Read<RecordState['bodyweightReps']> {
+  return {
+    query: tx`
       select exercise_id, max_reps, set_id, achieved_at
       from public.bodyweight_rep_records
       where user_id = ${userId} and exercise_id = any(${exerciseIds as string[]}::uuid[])`,
-    tx`
+    parse: (rows) =>
+      Object.fromEntries(
+        rows.map((row): [string, BodyweightRepRecord] => [
+          row.exercise_id,
+          { maxReps: row.max_reps, setId: row.set_id, achievedAt: isoTimestamp(row.achieved_at) },
+        ]),
+      ),
+  };
+}
+
+export function cardioRecordsRead(
+  tx: Transaction,
+  userId: string,
+  exerciseIds: readonly string[],
+): Read<RecordState['cardio']> {
+  return {
+    query: tx`
       select exercise_id, kind, value, set_id, achieved_at
       from public.cardio_records
       where user_id = ${userId} and exercise_id = any(${exerciseIds as string[]}::uuid[])`,
-  ]);
-
-  const repMaxes: Record<string, (RepMaxSlot | null)[]> = {};
-  for (const row of repMaxRows) {
-    const slots = repMaxes[row.exercise_id] ?? emptyRepMaxSlots();
-    slots[row.reps - 1] = {
-      loadKg: Number(row.load_kg),
-      setId: row.set_id,
-      achievedAt: isoTimestamp(row.achieved_at),
-      exactSetId: row.exact_set_id,
-    };
-    repMaxes[row.exercise_id] = slots;
-  }
-
-  const bodyweightReps: Record<string, BodyweightRepRecord> = {};
-  for (const row of bodyweightRows) {
-    bodyweightReps[row.exercise_id] = {
-      maxReps: row.max_reps,
-      setId: row.set_id,
-      achievedAt: isoTimestamp(row.achieved_at),
-    };
-  }
-  const cardio: Record<string, Partial<Record<CardioRecordKind, CardioRecords[CardioRecordKind]>>> = {};
-  for (const row of cardioRows) {
-    cardio[row.exercise_id] = {
-      ...cardio[row.exercise_id],
-      [row.kind]: { value: Number(row.value), setId: row.set_id, achievedAt: isoTimestamp(row.achieved_at) },
-    };
-  }
-  return { repMaxes, bodyweightReps, cardio };
+    parse: (rows) => {
+      const cardio: Record<string, Partial<Record<CardioRecordKind, CardioRecords[CardioRecordKind]>>> = {};
+      for (const row of rows) {
+        cardio[row.exercise_id] = {
+          ...cardio[row.exercise_id],
+          [row.kind]: { value: Number(row.value), setId: row.set_id, achievedAt: isoTimestamp(row.achieved_at) },
+        };
+      }
+      return cardio;
+    },
+  };
 }
 
 export async function clearRecordCaches(tx: Transaction, userId: string): Promise<void> {
@@ -64,21 +85,13 @@ export async function clearRecordCaches(tx: Transaction, userId: string): Promis
   await tx`delete from public.cardio_records where user_id = ${userId}`;
 }
 
-export async function replaceRecordsFor(
+export function recordWrites(
   tx: Transaction,
   userId: string,
   exerciseIds: readonly string[],
   records: RecordState,
-): Promise<void> {
-  if (exerciseIds.length === 0) return;
-  await tx`delete from public.rep_maxes where user_id = ${userId} and exercise_id = any(${exerciseIds as string[]}::uuid[])`;
-  await tx`
-    delete from public.bodyweight_rep_records
-    where user_id = ${userId} and exercise_id = any(${exerciseIds as string[]}::uuid[])`;
-  await tx`
-    delete from public.cardio_records
-    where user_id = ${userId} and exercise_id = any(${exerciseIds as string[]}::uuid[])`;
-
+): SqlFragment[] {
+  if (exerciseIds.length === 0) return [];
   const repMaxRows = exerciseIds.flatMap((exerciseId) =>
     (records.repMaxes[exerciseId] ?? []).flatMap((slot, index) =>
       slot === null
@@ -96,7 +109,6 @@ export async function replaceRecordsFor(
           ],
     ),
   );
-  if (repMaxRows.length > 0) await tx`insert into public.rep_maxes ${tx(repMaxRows)}`;
 
   const bodyweightRows = exerciseIds
     .filter((exerciseId) => records.bodyweightReps[exerciseId])
@@ -110,7 +122,6 @@ export async function replaceRecordsFor(
         achieved_at: record.achievedAt,
       };
     });
-  if (bodyweightRows.length > 0) await tx`insert into public.bodyweight_rep_records ${tx(bodyweightRows)}`;
 
   const cardioRows = exerciseIds.flatMap((exerciseId) =>
     Object.entries(records.cardio[exerciseId] ?? {}).flatMap(([kind, record]) =>
@@ -128,5 +139,26 @@ export async function replaceRecordsFor(
           ],
     ),
   );
-  if (cardioRows.length > 0) await tx`insert into public.cardio_records ${tx(cardioRows)}`;
+
+  const ofExercises = () => tx`user_id = ${userId} and exercise_id = any(${exerciseIds as string[]}::uuid[])`;
+  return [
+    ...replaceRows(tx, {
+      table: 'public.rep_maxes',
+      key: ['user_id', 'exercise_id', 'reps'],
+      scope: ofExercises(),
+      rows: repMaxRows,
+    }),
+    ...replaceRows(tx, {
+      table: 'public.bodyweight_rep_records',
+      key: ['user_id', 'exercise_id'],
+      scope: ofExercises(),
+      rows: bodyweightRows,
+    }),
+    ...replaceRows(tx, {
+      table: 'public.cardio_records',
+      key: ['user_id', 'exercise_id', 'kind'],
+      scope: ofExercises(),
+      rows: cardioRows,
+    }),
+  ];
 }

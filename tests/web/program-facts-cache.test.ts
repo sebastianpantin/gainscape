@@ -323,6 +323,7 @@ describe('syncedSessionFact mirrors what the server stores', () => {
     ['an empty ref', snapshot('', { weightKg: 70, reps: 5 })],
     ['a ref longer than 100 characters', snapshot('x'.repeat(101), { weightKg: 70, reps: 5 })],
     ['a NUL character in the ref', snapshot('mon-squat:\u00000', { weightKg: 70, reps: 5 })],
+    ['half a surrogate pair in the ref', snapshot('mon-squat:\ud8000', { weightKg: 70, reps: 5 })],
   ])('drops a snapshot with %s, as the server does', (_, prescription) => {
     const draft = draftWithSquatSets([draftSet('squat-0', 70, 5, { prescription })]);
     expect(syncedSessionFact(draft, MONDAY_COMPLETED_AT)?.sets[0].prescription).toBeNull();

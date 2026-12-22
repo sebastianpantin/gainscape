@@ -123,6 +123,27 @@ describe('edit-session re-derives history', () => {
     expect(await normalizedSnapshot(user.id)).toEqual(await normalizedSnapshot(fresh.id));
   });
 
+  it('writes only the later rows an edit changes', async () => {
+    const user = await createTestUser();
+    const edited = payloadAt(hoursAgo(72), [aSet(benchId, 0, 80)]);
+    const untouched = payloadAt(hoursAgo(24), [aSet(squatId, 0, 120)]);
+    await postSession(user, edited);
+    await postSession(user, untouched);
+    const rowVersions = async () => ({
+      sets: await db`select id, xmin::text, ctid::text from public.sets where session_id = ${untouched.id}`,
+      skillXp: await db`
+        select set_id, skill_id, xmin::text, ctid::text from public.set_skill_xp
+        where set_id = ${untouched.sets[0].id} order by skill_id`,
+    });
+    const before = await rowVersions();
+
+    const response = await edit(user, editBody(edited, [{ ...edited.sets[0], reps: 9 }]));
+
+    expect(response.body.replayedSessionIds, response.rawBody).toEqual([edited.id, untouched.id]);
+    expect(await rowVersions()).toEqual(before);
+    await expectEqualsRebuild(user.id);
+  });
+
   it.each([
     ['changed to squat', (set: SetShape) => ({ ...set, exerciseId: squatId, weightKg: 100 })],
     ['turned into a bench warm-up', (set: SetShape) => ({ ...set, isWarmup: true })],
