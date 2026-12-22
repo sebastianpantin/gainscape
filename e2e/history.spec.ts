@@ -68,6 +68,43 @@ test(
   },
 );
 
+test('repeating a past workout opens it on Train with the same weights, once no other workout is open', async ({
+  page,
+}) => {
+  await register(page, uniqueUsername('hist_rpt'));
+  await page.getByRole('button', { name: 'Start workout' }).click();
+  await logExercise(page, 'bench', 'Barbell Bench Press', [
+    { weightKg: 60, reps: 8 },
+    { weightKg: 72.5, reps: 5 },
+  ]);
+  await finishWorkout(page);
+  await openLatestWorkout(page);
+
+  const repeat = page.getByRole('button', { name: 'Repeat this workout' });
+  await setRow(page, 1)
+    .getByRole('spinbutton', { name: /^Reps, set \d+$/ })
+    .fill('9');
+  await expect(repeat).toBeDisabled();
+  await page.getByRole('button', { name: 'Undo my changes' }).click();
+  await repeat.click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Barbell Bench Press' })).toBeVisible();
+  for (const [setNumber, weightKg, reps] of [
+    [1, '60', '8'],
+    [2, '72.5', '5'],
+  ] as const) {
+    const row = setRow(page, setNumber);
+    await expect(row.getByRole('spinbutton', { name: /weight in kg, set \d+$/i })).toHaveValue(weightKg);
+    await expect(row.getByRole('spinbutton', { name: /^Reps, set \d+$/ })).toHaveValue(reps);
+    await expect(row.getByRole('button', { name: `Done set ${setNumber}` })).toHaveAttribute('aria-pressed', 'false');
+  }
+
+  await openLatestWorkout(page);
+  await expect(repeat).toBeDisabled();
+  await expect(page.getByText('Finish or discard your current workout first.')).toBeVisible();
+});
+
 test('the workout page is titled by its date, undoing edits offers an undo and deleting asks in a dialog', async ({
   page,
 }) => {
