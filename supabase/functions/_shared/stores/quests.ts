@@ -1,3 +1,4 @@
+import { type Read, readTogether } from '../batch.ts';
 import { type DbRow, isoTimestamp, type JsonValue, type Transaction } from '../db.ts';
 import {
   type BalanceConfig,
@@ -10,10 +11,12 @@ import {
   questsAfterSession,
   type ReplayedSession,
   type SessionKey,
+  type SessionSummary,
   type SkillXpGrant,
 } from '../domain/index.ts';
 import { logUnexpectedError } from '../http.ts';
 import { insertQuestEvent } from './events.ts';
+import { summaryRead } from './sessions.ts';
 
 interface StoredQuest {
   quest: QuestDefinition;
@@ -43,14 +46,18 @@ function storedQuestFromRow(row: QuestRow): StoredQuest | null {
   }
 }
 
-async function loadQuests(tx: Transaction): Promise<StoredQuest[]> {
-  const rows = await tx<QuestRow[]>`select ${questColumns(tx)} from public.quests order by sort_order, id`;
-  return rows.flatMap((row) => storedQuestFromRow(row) ?? []);
+function questsRead(tx: Transaction): Read<StoredQuest[]> {
+  return {
+    query: tx`select ${questColumns(tx)} from public.quests order by sort_order, id`,
+    parse: (rows) => (rows as QuestRow[]).flatMap((row) => storedQuestFromRow(row) ?? []),
+  };
 }
 
-export async function loadQuest(tx: Transaction, questId: string): Promise<StoredQuest | null> {
-  const [row] = await tx<QuestRow[]>`select ${questColumns(tx)} from public.quests where id = ${questId}`;
-  return row === undefined ? null : storedQuestFromRow(row);
+export function questRead(tx: Transaction, questId: string): Read<StoredQuest | null> {
+  return {
+    query: tx`select ${questColumns(tx)} from public.quests where id = ${questId}`,
+    parse: ([row]) => (row === undefined ? null : storedQuestFromRow(row as QuestRow)),
+  };
 }
 
 function progressFromRow(row: DbRow): QuestProgress {
@@ -62,16 +69,20 @@ function progressFromRow(row: DbRow): QuestProgress {
   };
 }
 
-export async function loadQuestProgress(tx: Transaction, userId: string): Promise<QuestProgress[]> {
-  const rows = await tx`
-    select quest_id, started_at, step_index, step_progress from public.quest_progress
-    where user_id = ${userId} order by started_at, quest_id`;
-  return rows.map(progressFromRow);
+export function questProgressRead(tx: Transaction, userId: string): Read<QuestProgress[]> {
+  return {
+    query: tx`
+      select quest_id, started_at, step_index, step_progress from public.quest_progress
+      where user_id = ${userId} order by started_at, quest_id`,
+    parse: (rows) => rows.map(progressFromRow),
+  };
 }
 
-export async function loadCompletedQuestIds(tx: Transaction, userId: string): Promise<string[]> {
-  const rows = await tx`select quest_id from public.quest_completions where user_id = ${userId}`;
-  return rows.map((row) => row.quest_id);
+export function completedQuestIdsRead(tx: Transaction, userId: string): Read<string[]> {
+  return {
+    query: tx`select quest_id from public.quest_completions where user_id = ${userId}`,
+    parse: (rows) => rows.map((row) => row.quest_id),
+  };
 }
 
 export async function insertQuestProgress(tx: Transaction, userId: string, questId: string): Promise<QuestProgress> {
@@ -81,27 +92,19 @@ export async function insertQuestProgress(tx: Transaction, userId: string, quest
   return progressFromRow(row);
 }
 
-export async function loadQuestXpBefore(
-  tx: Transaction,
-  userId: string,
-  before: SessionKey,
-): Promise<Record<string, number>> {
-  const rows = await tx`
+export function questXpBeforeRead(tx: Transaction, userId: string, before: SessionKey): Read<Record<string, number>> {
+  const query = tx`
     select x.skill_id, sum(x.xp)::bigint as xp
     from public.quest_completion_xp x
     join public.quest_completions c on c.user_id = x.user_id and c.quest_id = x.quest_id
     where x.user_id = ${userId}
       and (c.anchor_started_at, c.anchor_session_id) < (${before.startedAt}::timestamptz, ${before.id}::uuid)
     group by x.skill_id`;
-  return Object.fromEntries(rows.map((row) => [row.skill_id, Number(row.xp)]));
+  return { query, parse: (rows) => Object.fromEntries(rows.map((row) => [row.skill_id, Number(row.xp)])) };
 }
 
-export async function loadQuestGrantsFrom(
-  tx: Transaction,
-  userId: string,
-  from: SessionKey | null,
-): Promise<SkillXpGrant[]> {
-  const rows = await tx`
+export function questGrantsFromRead(tx: Transaction, userId: string, from: SessionKey | null): Read<SkillXpGrant[]> {
+  const query = tx`
     select c.anchor_session_id, c.anchor_started_at, jsonb_object_agg(x.skill_id, x.xp) as xp_by_skill
     from public.quest_completions c
     join public.quest_completion_xp x on x.user_id = c.user_id and x.quest_id = c.quest_id
@@ -112,20 +115,24 @@ export async function loadQuestGrantsFrom(
           : tx`and (c.anchor_started_at, c.anchor_session_id) >= (${from.startedAt}::timestamptz, ${from.id}::uuid)`
       }
     group by c.quest_id, c.anchor_session_id, c.anchor_started_at`;
-  return rows.map((row) => ({
-    at: { id: row.anchor_session_id, startedAt: isoTimestamp(row.anchor_started_at) },
-    xpBySkill: row.xp_by_skill,
-  }));
+  return {
+    query,
+    parse: (rows) =>
+      rows.map((row) => ({
+        at: { id: row.anchor_session_id, startedAt: isoTimestamp(row.anchor_started_at) },
+        xpBySkill: row.xp_by_skill,
+      })),
+  };
 }
 
-export async function hasLaterQuestGrants(tx: Transaction, userId: string, from: SessionKey): Promise<boolean> {
-  const [row] = await tx`
+export function laterQuestGrantsRead(tx: Transaction, userId: string, from: SessionKey): Read<boolean> {
+  const query = tx`
     select exists (
       select 1 from public.quest_completions c
       where c.user_id = ${userId}
         and (c.anchor_started_at, c.anchor_session_id) >= (${from.startedAt}::timestamptz, ${from.id}::uuid)
     ) as later`;
-  return row.later;
+  return { query, parse: ([row]) => row.later };
 }
 
 async function latestScoredSession(tx: Transaction, userId: string): Promise<SessionKey> {
@@ -189,11 +196,12 @@ export async function advanceQuestsForSession(
   userId: string,
   synced: SyncedSession,
   cfg: BalanceConfig,
-): Promise<void> {
-  const [stored, progress, completedQuestIds] = await Promise.all([
-    loadQuests(tx),
-    loadQuestProgress(tx, userId),
-    loadCompletedQuestIds(tx, userId),
+): Promise<SessionSummary> {
+  const [summary, stored, progress, completedQuestIds] = await readTogether(tx, [
+    summaryRead(tx, synced.replayed.session.id),
+    questsRead(tx),
+    questProgressRead(tx, userId),
+    completedQuestIdsRead(tx, userId),
   ]);
   const { replayed, skillXpBeforeSync, skillXpAfterSync } = synced;
   const outcome = questsAfterSession(
@@ -214,7 +222,7 @@ export async function advanceQuestsForSession(
     synced.catalog,
     cfg,
   );
-  if (outcome.summary === null) return;
+  if (outcome.summary === null) return summary;
 
   if (outcome.progressed.length > 0) {
     await tx`
@@ -237,8 +245,10 @@ export async function advanceQuestsForSession(
     }
     await writeSkillXp(tx, userId, skillXpAfterSync, outcome.skillXp);
   }
-  await tx`
+  const [updated] = await tx`
     update public.sessions
     set summary = summary || jsonb_build_object('quests', ${tx.json(outcome.summary as unknown as JsonValue)}::jsonb)
-    where id = ${replayed.session.id}`;
+    where id = ${replayed.session.id}
+    returning summary`;
+  return updated.summary;
 }

@@ -1,3 +1,4 @@
+import { readTogether } from '../batch.ts';
 import type { Transaction } from '../db.ts';
 import {
   type Catalog,
@@ -10,24 +11,24 @@ import {
   type WritableSession,
 } from '../domain/index.ts';
 import type { SetPayload } from '../session-payload.ts';
-import { loadKnownCatalog } from './catalog.ts';
+import { assertExercisesKnown, catalogReads, trainedExerciseIds } from './catalog.ts';
 import { claimChallengeRun } from './challenges.ts';
-import { loadEquippedLoadout } from './gear.ts';
-import { loadSkillXp } from './history.ts';
+import { equippedLoadoutRead } from './gear.ts';
+import { skillXpRead } from './history.ts';
 import { advanceQuestsForSession } from './quests.ts';
 import { deriveNewSession } from './replay.ts';
 import {
-  assertSetIdsUnused,
+  assertNoSetIdTaken,
   type InsertedSession,
   insertSession,
-  linkedProgram,
-  loadProfileSettings,
+  linkedProgramRead,
   type NewSessionRow,
-  ownedProgramDayId,
+  ownedProgramDayIdRead,
   placeholderSetRow,
+  profileSettingsRead,
   type ProgramLink,
   type SessionTiming,
-  storedSummary,
+  takenSetIdsRead,
 } from './sessions.ts';
 import { newSetRow, type PrescriptionSnapshotColumns, prescriptionSnapshotsBySetId } from './set-columns.ts';
 
@@ -70,8 +71,8 @@ async function storeAndReplay(
   session: WritableSession,
   snapshots: SnapshotsBySetId,
   catalog: Catalog,
+  skillXpBeforeSync: Readonly<Record<string, number>>,
 ): Promise<InsertedSession> {
-  const skillXpBeforeSync = await loadSkillXp(tx, row.userId);
   const { completedAt } = await insertSession(
     tx,
     row,
@@ -81,7 +82,7 @@ async function storeAndReplay(
     })),
   );
   const derived = await deriveNewSession(tx, row.userId, { id: session.id, startedAt: session.startedAt }, catalog);
-  await advanceQuestsForSession(
+  const summary = await advanceQuestsForSession(
     tx,
     row.userId,
     {
@@ -93,7 +94,7 @@ async function storeAndReplay(
     },
     DEFAULT_BALANCE,
   );
-  return { summary: await storedSummary(tx, session.id), completedAt };
+  return { summary, completedAt };
 }
 
 async function claimedChallenge(
@@ -113,17 +114,23 @@ export async function storeNewSession(
   completedAfter: string | null,
   now: Date,
 ): Promise<StoredNewSession> {
-  const [, catalog, profile, programLink, programDayId, gearLoadout] = await Promise.all([
-    assertSetIdsUnused(
-      tx,
-      payload.sets.map((set) => set.id),
-    ),
-    loadKnownCatalog(tx, userId, payload.sets),
-    loadProfileSettings(tx, userId),
-    linkedProgram(tx, userId, payload.program),
-    ownedProgramDayId(tx, userId, payload.programDayId),
-    loadEquippedLoadout(tx, userId),
-  ]);
+  const exerciseIds = trainedExerciseIds(payload.sets);
+  const [takenSetIds, skills, exercises, profile, programLink, programDayId, gearLoadout, skillXpBeforeSync] =
+    await readTogether(tx, [
+      takenSetIdsRead(
+        tx,
+        payload.sets.map((set) => set.id),
+      ),
+      ...catalogReads(tx, userId, exerciseIds),
+      profileSettingsRead(tx, userId),
+      linkedProgramRead(tx, userId, payload.program),
+      ownedProgramDayIdRead(tx, userId, payload.programDayId),
+      equippedLoadoutRead(tx, userId),
+      skillXpRead(tx, userId),
+    ]);
+  assertNoSetIdTaken(takenSetIds);
+  const catalog: Catalog = { skills, exercises };
+  assertExercisesKnown(catalog, exerciseIds);
   const plan = planNewSession(payload, catalog, profile.bodyweightKg, now.getTime(), DEFAULT_BALANCE);
   const snapshots = prescriptionSnapshotsBySetId(payload.sets, () => programLink !== null);
   const row: NewSessionRow = {
@@ -152,6 +159,7 @@ export async function storeNewSession(
           plan.session,
           snapshots,
           catalog,
+          skillXpBeforeSync,
         )
       : await storeHistoryOnly(tx, row, plan.sets, snapshots);
   return { stored, programLinked: programLink !== null, historyOnly: plan.mode === 'history_only' };

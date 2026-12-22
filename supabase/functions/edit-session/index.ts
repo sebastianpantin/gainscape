@@ -1,3 +1,4 @@
+import { readTogether } from '../_shared/batch.ts';
 import { sql } from '../_shared/db.ts';
 import {
   DEFAULT_BALANCE,
@@ -12,18 +13,18 @@ import { HttpError } from '../_shared/http.ts';
 import { takeRateLimit } from '../_shared/rate-limit.ts';
 import { serveAuthenticated } from '../_shared/serve-authenticated.ts';
 import { assertDistinctPrescriptionRefs, type SetPayload } from '../_shared/session-payload.ts';
-import { loadKnownCatalog } from '../_shared/stores/catalog.ts';
+import { assertExercisesKnown, catalogReads, trainedExerciseIds } from '../_shared/stores/catalog.ts';
 import { deriveEditedSession } from '../_shared/stores/replay.ts';
 import {
   assertEditableAt,
-  assertSetIdsUnused,
-  bumpRevision,
-  loadPrescriptionRefs,
-  loadProfileSettings,
-  loadStoredSetsById,
+  assertNoSetIdTaken,
   lockUser,
-  requireOwnedSession,
-  writeEditedSets,
+  prescriptionRefsRead,
+  profileSettingsRead,
+  requiredOwnedSessionRead,
+  storedSetsRead,
+  takenSetIdsRead,
+  writeEditedSession,
 } from '../_shared/stores/sessions.ts';
 import { prescriptionSnapshotsBySetId } from '../_shared/stores/set-columns.ts';
 import { type EditSessionPayload, parseEditSessionPayload } from './payload.ts';
@@ -47,8 +48,10 @@ async function editSession(userId: string, payload: EditSessionPayload): Promise
   return await sql.begin(async (tx) => {
     await lockUser(tx, userId);
 
-    const session = await requireOwnedSession(tx, userId, payload.sessionId);
-    const { storedSets, storedById } = await loadStoredSetsById(tx, payload.sessionId);
+    const [session, { storedSets, storedById }] = await readTogether(tx, [
+      requiredOwnedSessionRead(tx, userId, payload.sessionId),
+      storedSetsRead(tx, payload.sessionId),
+    ]);
     if (isNoOpEdit(payload, session.notes, storedById, DEFAULT_BALANCE)) {
       return { summary: session.summary, revision: session.revision, replayedSessionIds: [], revokedDrops: [] };
     }
@@ -58,10 +61,19 @@ async function editSession(userId: string, payload: EditSessionPayload): Promise
     assertKindsUnchanged(payload.sets, storedById);
     const addedSets = payload.sets.filter((set) => !storedById.has(set.id));
     assertDistinctPrescriptionRefs(addedSets);
-    const catalog = await loadKnownCatalog(tx, userId, payload.sets);
-    const newSetIds = addedSets.map((set) => set.id);
-    if (newSetIds.length > 0) await assertSetIdsUnused(tx, newSetIds);
-    const storedRefs = await loadPrescriptionRefs(tx, payload.sessionId);
+    const exerciseIds = trainedExerciseIds(payload.sets);
+    const [skills, exercises, takenSetIds, storedRefs, { bodyweightKg }] = await readTogether(tx, [
+      ...catalogReads(tx, userId, exerciseIds),
+      takenSetIdsRead(
+        tx,
+        addedSets.map((set) => set.id),
+      ),
+      prescriptionRefsRead(tx, payload.sessionId),
+      profileSettingsRead(tx, userId),
+    ]);
+    const catalog = { skills, exercises };
+    assertExercisesKnown(catalog, exerciseIds);
+    assertNoSetIdTaken(takenSetIds);
     const keptRefs = new Set(payload.sets.flatMap((set) => storedRefs.get(set.id) ?? []));
     const addedSnapshots = prescriptionSnapshotsBySetId(
       addedSets,
@@ -69,7 +81,6 @@ async function editSession(userId: string, payload: EditSessionPayload): Promise
     );
 
     const unchanged = unchangedSetIds(payload.sets, storedById, DEFAULT_BALANCE);
-    const { bodyweightKg } = await loadProfileSettings(tx, userId);
     const requested = payload.sets.map((set) => {
       const stored = storedById.get(set.id);
       return writableSetFor(
@@ -80,8 +91,16 @@ async function editSession(userId: string, payload: EditSessionPayload): Promise
       );
     });
 
-    await writeEditedSets(tx, userId, payload.sessionId, storedSets, requested, addedSnapshots, DEFAULT_BALANCE);
-    const revision = await bumpRevision(tx, payload.sessionId, payload.notes);
+    await writeEditedSession(
+      tx,
+      userId,
+      payload.sessionId,
+      payload.notes,
+      storedSets,
+      requested,
+      addedSnapshots,
+      DEFAULT_BALANCE,
+    );
 
     const { summary, replayedSessionIds, revokedDrops } = await deriveEditedSession(
       tx,
@@ -90,7 +109,7 @@ async function editSession(userId: string, payload: EditSessionPayload): Promise
       storedSets,
       unchanged,
     );
-    return { summary, revision, replayedSessionIds, revokedDrops };
+    return { summary, revision: session.revision + 1, replayedSessionIds, revokedDrops };
   });
 }
 

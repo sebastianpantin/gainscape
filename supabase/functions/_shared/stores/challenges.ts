@@ -1,3 +1,4 @@
+import { readAlone } from '../batch.ts';
 import type { Transaction } from '../db.ts';
 import {
   type BalanceConfig,
@@ -9,7 +10,7 @@ import {
   type SessionKey,
   strengthStateAt,
 } from '../domain/index.ts';
-import { loadStrengthHistory } from './strength.ts';
+import { strengthHistoryRead } from './strength.ts';
 
 interface ClaimedChallenge {
   challengeId: string;
@@ -55,7 +56,9 @@ export async function claimChallengeRun(
 ): Promise<ChallengeRun | null> {
   const claimed = await claimChallengeScroll(tx, userId, challengeId, session.id);
   if (claimed === null) return null;
-  const history = await loadStrengthHistory(tx, userId, challengeLoadExerciseIds(claimed.definition), session, cfg);
+  const history = await readAlone(
+    strengthHistoryRead(tx, userId, challengeLoadExerciseIds(claimed.definition), session, cfg),
+  );
   const strength = strengthStateAt(history, session, cfg);
   return { ...claimed, e1rmKg: challengeE1rmSnapshot(claimed.definition, strength) };
 }

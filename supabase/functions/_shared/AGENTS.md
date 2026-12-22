@@ -11,7 +11,7 @@ Code shared by every Edge Function: request authentication, the Postgres client,
 
 - Entry wrappers: `serve.ts` (OPTIONS 204 with CORS, 405 for non-POST, thrown errors through `errorResponse`) and `serve-authenticated.ts` (user-token JSON endpoints: auth, body, parse, handle).
 - Auth: `auth.ts` (user JWT), `service-auth.ts` (secret key), `api-keys.ts`, `token-check.ts`.
-- `db.ts`: the postgres.js client and row helpers. `http.ts` and `http-errors.ts`: `HttpError` and error mapping.
+- `db.ts`: the postgres.js client and row helpers. `batch.ts`: several reads or writes in one statement (see `stores/AGENTS.md`). `http.ts` and `http-errors.ts`: `HttpError` and error mapping.
 - `session-payload.ts`: the zod set schema shared by `complete-session` and `edit-session`.
 - `rate-limit.ts`, `loot-seeds.ts`.
 

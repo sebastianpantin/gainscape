@@ -1,4 +1,4 @@
-import { pgErrorCode, type sql, type Transaction } from './db.ts';
+import { pgErrorCode, type sql, type SqlFragment, type Transaction } from './db.ts';
 import { HttpError } from './http.ts';
 
 type RateLimitBucket =
@@ -23,8 +23,23 @@ export async function takeRateLimit(
   bucket: RateLimitBucket,
   userId: string,
 ): Promise<void> {
+  await takeOrThrow(runner`select private.take_rate_limit(${bucket}, ${userId})`);
+}
+
+export async function takeRateLimits(
+  tx: Transaction,
+  buckets: readonly RateLimitBucket[],
+  userId: string,
+): Promise<void> {
+  await takeOrThrow(tx`
+    select private.take_rate_limit(bucket, ${userId})
+    from unnest(${buckets as string[]}::text[]) with ordinality as listed (bucket, place)
+    order by place`);
+}
+
+async function takeOrThrow(taking: SqlFragment): Promise<void> {
   try {
-    await runner`select private.take_rate_limit(${bucket}, ${userId})`;
+    await taking;
   } catch (error) {
     if (isRateLimited(error)) throw new HttpError(429, RATE_LIMITED_CODE, JSON.parse(error.detail));
     if (pgErrorCode(error) === FOREIGN_KEY_VIOLATION) throw new HttpError(404, 'profile_not_found');

@@ -54,7 +54,8 @@ SQL that restates domain or web rules (change both sides together, with a new mi
 - `set_is_lift_cardio_or_hold` and the hold branches (044) restate `HOLD_BOUNDS` in `domain/types.ts`.
 - `set_pain_within_bounds` (073) restates `PAIN_BOUNDS` in `domain/types.ts`; `target_duration_s_in_range` and the `save_program` duration check (074) restate `HOLD_BOUNDS.durationS`.
 - `save_exercise_note` trims an explicit, locale-independent whitespace set (ECMAScript whitespace and line terminators including U+FEFF, plus U+0085), the same set as `trimNote` in `web/src/lib/exercises/exercise-note-rules.ts`; never use `\s` (038).
-- `exercise_strength_state` (016, restated in 072) matches the domain `strengthStateAt`, including the break rule: `fallback_max` is null once the lift went longer than the window without a working set.
+- `exercise_strength_state` (016, 072, last in 076) matches the domain `strengthStateAt`, including the break rule: `fallback_max` is null once the lift went longer than the window without a working set.
+- Functions that read a user's whole set history (`exercise_strength_state`, `workout_bodyweights`, `weekly_exercise_sets`, all last in 076) read `sets` and `sessions` once each in `materialized` CTEs filtered by `user_id`, then join. A plain join lets the planner look up every session on its own and scan the user's whole `sets` index each time, because it guesses an average user's row count. Keep that shape when restating them.
 - `private.compiled_program_definition` (040) compiles a user program into a domain rotation definition; its output must parse with `parseProgramDefinition` and match the web `customTemplateKey` / `customLiftKey` (`tests/integration/program-follow-parity.test.ts`).
 - Stored level efforts hold the RIR of `effortLevelRir` in `domain/balance.ts`; changing that mapping needs a data migration of `sets.effort_value` (015 did this for `easy`).
 
