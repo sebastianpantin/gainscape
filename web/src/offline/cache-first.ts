@@ -56,6 +56,11 @@ export function cacheFirstNotice(load: CacheFirstLoad<unknown>, offlineNotice: s
   return load.offline ? offlineNotice : savedCopyNotice(load.problem);
 }
 
+export function liveOnly<Loaded>(load: CacheFirstLoad<Loaded>): Loaded {
+  if (!load.fromCache) return load.loaded;
+  throw load.offline ? new OfflineError() : new Error(load.problem);
+}
+
 function liveUnlessOffline<Loaded>(loadLive: () => Promise<Loaded>, subscribeOffline: SubscribeOffline) {
   let unsubscribe: () => void = () => undefined;
   const loading = new Promise<Loaded>((resolve, reject) => {

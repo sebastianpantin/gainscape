@@ -1,6 +1,6 @@
 import { type LastLoggedWeights } from '@domain/index.ts';
 import { infiniteQueryOptions, type QueryClient, queryOptions } from '@tanstack/react-query';
-import { type CacheFirstLoad } from '../../offline/cache-first.ts';
+import { type CacheFirstLoad, liveOnly } from '../../offline/cache-first.ts';
 import { finishOutcomeLoot } from '../../offline/finish-outcome.ts';
 import { savedExerciseList } from '../../offline/collection-cache.ts';
 import { fetchBodyweightTrend } from '../progress/bodyweight-trend.ts';
@@ -102,7 +102,7 @@ export function collectionQuery(userId: string) {
   return queryOptions({
     queryKey: ['collection', userId] as const,
     queryFn: ({ client }) =>
-      loadCollectionCacheFirst(userId, async () => (await client.fetchQuery(exerciseListLoadQuery(userId))).loaded),
+      loadCollectionCacheFirst(userId, async () => liveOnly(await client.fetchQuery(exerciseListLoadQuery(userId)))),
   });
 }
 
