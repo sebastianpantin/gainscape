@@ -46,6 +46,21 @@ export function challengeStartNoticeText(outcome: StartOutcome): string | null {
     : null;
 }
 
+export const WORKOUT_OPEN_TEXT = 'Finish or discard your current workout first.';
+
+export function repeatStartProblemText(outcome: StartOutcome): string | null {
+  return outcome === 'opened_waiting'
+    ? 'Another unsynced workout is saved on this device. Open Train to finish or discard it, then repeat this one.'
+    : null;
+}
+
+export function repeatSkippedText(skippedExerciseCount: number): string | null {
+  if (skippedExerciseCount === 0) return null;
+  return skippedExerciseCount === 1
+    ? '1 exercise is no longer available and was left out.'
+    : `${skippedExerciseCount} exercises are no longer available and were left out.`;
+}
+
 export function syncProblemText(lastProblem: string, waitMs: number | undefined, offline: boolean): string {
   if (lastProblem !== RATE_LIMITED_CODE && offline) {
     return "You're offline. This workout is saved on this device and syncs when you reconnect.";

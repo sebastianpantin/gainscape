@@ -64,6 +64,7 @@ import {
   type SessionProblem,
 } from './session-editor.ts';
 import { PastShareCard } from '../summary/PastShareCard.tsx';
+import { RepeatWorkout } from './RepeatWorkout.tsx';
 import { HISTORY_PATH, SessionHeader } from './SessionHeader.tsx';
 import { StoredExerciseList } from './StoredExerciseList.tsx';
 import { BackLink } from '../../components/BackLink.tsx';
@@ -270,6 +271,16 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
     <PastShareCard userId={userId} session={session} exercises={loaded.exercises} />
   );
 
+  const repeatWorkout = (
+    <RepeatWorkout
+      userId={userId}
+      pastExercises={loaded.original.exercises}
+      exercises={loaded.exercises}
+      unsavedChanges={changed}
+      busy={working}
+    />
+  );
+
   const undoChanges = () => {
     const undone = edit;
     setEdit(loaded.original);
@@ -353,6 +364,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
             Only workouts from the last 7 days can be changed.
           </p>
         )}
+        {repeatWorkout}
         <StoredExerciseList exercises={loaded.original.exercises} storedXp={storedXp} unit={unitPref} />
         {session.notes && <p className="panel">{session.notes}</p>}
         {shareCard}
@@ -375,6 +387,7 @@ export function SessionDetailScreen({ userId }: SessionDetailScreenProps) {
         </p>
       )}
       {problemPanel}
+      {repeatWorkout}
       <fieldset className="stack" disabled={working || askingBodyweight} style={{ border: 'none', padding: 0 }}>
         {edit.exercises.map((exercise, exerciseIndex) => (
           <section className="panel stack exercise-card" key={editKeys[exerciseIndex]}>

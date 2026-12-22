@@ -8,9 +8,16 @@ import {
   type StrengthState,
   type WeightUnit,
 } from '@domain/index.ts';
-import type { HoldMeasure, LoadType } from '../lib/exercises/catalog-rules.ts';
+import type { CardioActivity, HoldMeasure, LoadType } from '../lib/exercises/catalog-rules.ts';
 import { type CatalogChallenge, challengeLoadKg } from '../lib/collection/challenge-rules.ts';
-import { defaultWeightKg, STARTING_REPS } from '../lib/workout/exercise-edit-rules.ts';
+import {
+  type BoutSet,
+  defaultWeightKg,
+  type HoldSet,
+  type LiftSet,
+  STARTING_REPS,
+  withLoadType,
+} from '../lib/workout/exercise-edit-rules.ts';
 import { type LastLoggedSet } from './draft-edits.ts';
 import {
   type DraftExercise,
@@ -71,6 +78,10 @@ export function draftProgramOf(day: PrescribedDayStart): DraftProgram {
   return { enrollmentId: day.enrollmentId, position: day.position, templateKey: day.templateKey };
 }
 
+function draftNameOf(exercise: { name: string; archived: boolean }): string {
+  return exercise.archived ? `${exercise.name} (archived)` : exercise.name;
+}
+
 type LiftCatalogEntry = Extract<CatalogEntry, { loadType: LoadType }>;
 
 function liftDraftExercises<Entry extends { exerciseId: string }>(
@@ -92,7 +103,7 @@ function liftDraftExercises<Entry extends { exerciseId: string }>(
       {
         clientId: crypto.randomUUID(),
         exerciseId: entry.exerciseId,
-        name: exercise.archived ? `${exercise.name} (archived)` : exercise.name,
+        name: draftNameOf(exercise),
         modality: 'lift',
         loadType: exercise.loadType,
         ...targetAndSets(entry, exercise),
@@ -117,7 +128,7 @@ function timedHoldExercise(
   return {
     clientId: crypto.randomUUID(),
     exerciseId: planned.exerciseId,
-    name: exercise.archived ? `${exercise.name} (archived)` : exercise.name,
+    name: draftNameOf(exercise),
     modality: 'hold',
     measure: 'time',
     loadType: exercise.loadType,
@@ -306,6 +317,93 @@ export function startDraftFromChallenge(
       challenge: { challengeId: challenge.id, name: challenge.name, definition: challenge.definition, targetLoadsKg },
       exercises: withValidSupersets(exercises),
     },
+    skippedExerciseIds,
+  };
+}
+
+export type PastExercise = { exerciseId: string } & (
+  | { modality: 'lift'; sets: readonly LiftSet[] }
+  | { modality: 'hold'; measure: HoldMeasure; sets: readonly HoldSet[] }
+  | { modality: 'cardio'; sets: readonly BoutSet[] }
+);
+
+export type RepeatableExercise = { name: string; archived: boolean } & (
+  { modality: 'lift'; loadType: LoadType; measure?: HoldMeasure } | { modality: 'cardio'; activity: CardioActivity }
+);
+
+function repeatedExercise(past: PastExercise, exercise: RepeatableExercise | undefined): DraftExercise | null {
+  if (exercise === undefined) return null;
+  const identity = { clientId: crypto.randomUUID(), exerciseId: past.exerciseId, name: draftNameOf(exercise) };
+  if (past.modality === 'cardio') {
+    if (exercise.modality !== 'cardio') return null;
+    const { activity } = exercise;
+    return {
+      ...identity,
+      modality: 'cardio',
+      activity,
+      sets: past.sets.map(({ durationS, distanceM, interval }) => ({
+        id: crypto.randomUUID(),
+        kind: 'cardio',
+        durationS,
+        distanceM: activity.tracksDistance ? distanceM : null,
+        interval,
+        effort: null,
+        done: false,
+      })),
+    };
+  }
+  if (exercise.modality === 'cardio') return null;
+  const { loadType, measure } = exercise;
+  if (past.modality === 'hold') {
+    if (measure !== past.measure) return null;
+    const hold: HoldDraftExercise = {
+      ...identity,
+      modality: 'hold',
+      measure,
+      loadType,
+      sets: past.sets.map(({ weightKg, durationS, distanceM }) => ({
+        id: crypto.randomUUID(),
+        kind: 'hold',
+        weightKg,
+        durationS,
+        distanceM,
+        effort: null,
+        done: false,
+      })),
+    };
+    return withLoadType(hold, loadType);
+  }
+  if (measure !== undefined) return null;
+  const lift: LiftDraftExercise = {
+    ...identity,
+    modality: 'lift',
+    loadType,
+    target: null,
+    sets: past.sets.map(({ weightKg, reps, isWarmup }) => ({
+      id: crypto.randomUUID(),
+      weightKg,
+      reps,
+      isWarmup,
+      effort: null,
+      done: false,
+    })),
+  };
+  return withLoadType(lift, loadType);
+}
+
+export function startDraftFromPastWorkout(
+  pastExercises: readonly PastExercise[],
+  exercisesById: ReadonlyMap<string, RepeatableExercise>,
+  now: Date,
+): { draft: WorkoutDraft; skippedExerciseIds: string[] } {
+  const skippedExerciseIds: string[] = [];
+  const exercises = pastExercises.flatMap((past): DraftExercise[] => {
+    const repeated = repeatedExercise(past, exercisesById.get(past.exerciseId));
+    if (repeated === null) skippedExerciseIds.push(past.exerciseId);
+    return repeated === null ? [] : [repeated];
+  });
+  return {
+    draft: { ...startDraft(), startedAt: now.toISOString(), exercises: withValidSupersets(exercises) },
     skippedExerciseIds,
   };
 }

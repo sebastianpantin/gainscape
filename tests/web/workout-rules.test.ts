@@ -13,6 +13,8 @@ import {
   savingAtRisk,
   stalledSyncText,
   challengeStartNoticeText,
+  repeatSkippedText,
+  repeatStartProblemText,
   startNoticeText,
   syncProblemText,
   WAITING_DRAFT_TEXT,
@@ -249,6 +251,22 @@ describe('startNoticeText', () => {
   it('says nothing for a fresh start without skips or a resumed workout', () => {
     expect(startNoticeText('started', 0)).toBeNull();
     expect(startNoticeText('resumed', 3)).toBeNull();
+  });
+});
+
+describe('repeating a past workout', () => {
+  it('says why another workout opened instead', () => {
+    expect(repeatStartProblemText('opened_waiting')).toBe(
+      'Another unsynced workout is saved on this device. Open Train to finish or discard it, then repeat this one.',
+    );
+    expect(repeatStartProblemText('resumed')).toBeNull();
+    expect(repeatStartProblemText('started')).toBeNull();
+  });
+
+  it('counts the exercises it left out', () => {
+    expect(repeatSkippedText(0)).toBeNull();
+    expect(repeatSkippedText(1)).toBe('1 exercise is no longer available and was left out.');
+    expect(repeatSkippedText(2)).toBe('2 exercises are no longer available and were left out.');
   });
 });
 
