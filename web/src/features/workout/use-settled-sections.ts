@@ -13,9 +13,9 @@ import {
   standingQuery,
 } from '../../lib/query/queries.ts';
 import { latestTrainedDate } from './highlight-rules.ts';
-import { LONGEST_LAYOUT_WAIT_MS, settledCardCount } from './settled-layout-rules.ts';
+import { LONGEST_LAYOUT_WAIT_MS, settledSectionCount } from './settled-layout-rules.ts';
 
-interface SettledLayoutInput {
+interface SettledSectionsInput {
   userId: string;
   today: string | null;
   trainedDates: readonly string[] | undefined;
@@ -23,11 +23,6 @@ interface SettledLayoutInput {
   weeklyGoalSettled: boolean;
   program: ActiveProgram;
   programLoadStatus: ProgramLoadStatus;
-}
-
-interface SettledLayout {
-  startShown: boolean;
-  cardsShown: number;
 }
 
 function useWaitedLongEnough(): boolean {
@@ -39,7 +34,7 @@ function useWaitedLongEnough(): boolean {
   return waited;
 }
 
-export function useSettledLayout({
+export function useSettledSections({
   userId,
   today,
   trainedDates,
@@ -47,7 +42,7 @@ export function useSettledLayout({
   weeklyGoalSettled,
   program,
   programLoadStatus,
-}: SettledLayoutInput): SettledLayout {
+}: SettledSectionsInput): number {
   const waited = useWaitedLongEnough();
   const profilePending = useQuery(profileQuery(userId)).isPending;
   const exercisesPending = useQuery(exerciseListLoadQuery(userId)).isPending;
@@ -66,10 +61,11 @@ export function useSettledLayout({
   const todaySettled = today !== null || !profilePending;
   const trainedDatesSettled = trainedDates !== undefined || trainedDatesFailed || (todaySettled && today === null);
   const programSettled = programLoadStatus !== 'refreshing' && (program.kind !== 'ready' || !exercisesPending);
-  const startSettled = waited || (todaySettled && weeklyGoalSettled && programSettled);
   const highlightsSettled = !recordsPending && !exercisesPending && !dropPending && !(lapsed && olderWorkoutPending);
-  const cardsSettled = settledCardCount(
+  const sectionsSettled = settledSectionCount(
     [
+      programSettled,
+      todaySettled && weeklyGoalSettled,
       trainedDatesSettled,
       !programsPending,
       !standingPending,
@@ -79,9 +75,8 @@ export function useSettledLayout({
     ].map((settled) => settled || waited),
   );
 
-  const [shown, setShown] = useState<SettledLayout>({ startShown: false, cardsShown: 0 });
-  const startShown = shown.startShown || startSettled;
-  const cardsShown = startShown ? Math.max(shown.cardsShown, cardsSettled) : 0;
-  if (startShown !== shown.startShown || cardsShown !== shown.cardsShown) setShown({ startShown, cardsShown });
-  return { startShown, cardsShown };
+  const [shown, setShown] = useState(0);
+  const sectionsShown = Math.max(shown, sectionsSettled);
+  if (sectionsShown !== shown) setShown(sectionsShown);
+  return sectionsShown;
 }

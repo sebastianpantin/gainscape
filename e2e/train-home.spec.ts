@@ -61,7 +61,7 @@ test('the week strip lights today after a workout, opens Stats and stays offline
   await context.setOffline(false);
 });
 
-test('your gym sits above the week strip with your character and pet; the next level and quest step follow Start workout', async ({
+test('Start workout sits between your gym and the week strip, with your character and pet; the next level and quest step follow Start workout', async ({
   page,
 }) => {
   const username = uniqueUsername('home_hero');
@@ -87,8 +87,8 @@ test('your gym sits above the week strip with your character and pet; the next l
   });
   await expectAboveTabBar(page, character);
   await expectAboveTabBar(page, start);
-  expect((await gym.boundingBox())!.y).toBeLessThan((await thisWeek(page).boundingBox())!.y);
-  expect((await thisWeek(page).boundingBox())!.y).toBeLessThan((await start.boundingBox())!.y);
+  expect((await gym.boundingBox())!.y).toBeLessThan((await start.boundingBox())!.y);
+  expect((await start.boundingBox())!.y).toBeLessThan((await thisWeek(page).boundingBox())!.y);
 
   const nextLevel = page.getByRole('region', { name: 'Next level' });
   await expect(nextLevel.getByRole('link', { name: /^\w[\w ]* is [\d,]+ XP from level \d+$/ })).toBeVisible();
@@ -131,6 +131,7 @@ test('a program follower can start today’s workout without scrolling on a smal
   const today = programToday(page, '5/3/1');
   const start = today.getByRole('button', { name: 'Start: 5/3/1 — C1 W1 Day 1', exact: true });
   await expect(thisWeek(page)).toBeVisible();
+  await expectAboveTabBar(page, page.getByRole('button', { name: 'Start workout', exact: true }));
   await expectAboveTabBar(page, start);
   expect((await start.boundingBox())!.height).toBeLessThanOrEqual(ONE_LINE_BIG_BUTTON_PX);
 
@@ -142,8 +143,9 @@ test('a program follower can start today’s workout without scrolling on a smal
 test('your gym grows with your total level, says so once, and hangs your records as trophies', async ({ page }) => {
   await register(page, uniqueUsername('home_gym'));
   const gym = page.getByRole('region', { name: 'Your gym' });
+  const gymGrew = page.getByText(/^Your gym grew: /);
   await expect(gym.getByRole('img', { name: /^Your gym: a bare room with a rack, / })).toBeVisible();
-  await expect(gym.getByRole('status')).toHaveCount(0);
+  await expect(gymGrew).toHaveCount(0);
 
   await logWorkout(page, async () => {
     await logExercise(page, 'squat', 'Back Squat', [{ weightKg: 100, reps: 5 }]);
@@ -152,20 +154,20 @@ test('your gym grows with your total level, says so once, and hangs your records
   });
   await openTab(page, 'Train');
 
-  await expect(gym.getByRole('status')).toHaveText('Your gym grew: plates on the wall');
+  await expect(gymGrew).toHaveText('Your gym grew: plates on the wall');
   await expect(gym.getByRole('img', { name: /^Your gym: a rack and plates on the wall, / })).toBeVisible();
   await expectNoAxeViolations(page, 'train home, gym grew');
 
   await page.reload();
   await expect(gym.getByRole('img', { name: /^Your gym: a rack and plates on the wall, / })).toBeVisible();
-  await expect(gym.getByRole('status')).toHaveCount(0);
+  await expect(gymGrew).toHaveCount(0);
 
   await logBench(page, 90);
   await openTab(page, 'Train');
   await expect(
     gym.getByRole('img', { name: /^Your gym: a rack, plates on the wall and 1 gold trophy, / }),
   ).toBeVisible();
-  await expect(gym.getByRole('status')).toHaveCount(0);
+  await expect(gymGrew).toHaveCount(0);
   await expect(
     gym.getByRole('link', { name: 'Character with no gear, flexing after a record. Open Items', exact: true }),
   ).toBeVisible();

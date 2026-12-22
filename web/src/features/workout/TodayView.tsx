@@ -37,7 +37,8 @@ import { greetingFor } from './today-rules.ts';
 import { ActiveQuestCard, NextLevelCard, TrainingHero } from './TrainingHero.tsx';
 import { WeeklyRecapCard } from './WeeklyRecapCard.tsx';
 import { useKnownWeeklyGoal } from './use-known-weekly-goal.ts';
-import { useSettledLayout } from './use-settled-layout.ts';
+import { SECTIONS_THROUGH_WEEK } from './settled-layout-rules.ts';
+import { useSettledSections } from './use-settled-sections.ts';
 import { type useWorkoutStart } from './use-workout-start.ts';
 
 interface TodayViewProps {
@@ -80,7 +81,7 @@ export function TodayView({
   const trainingDays = useQuery({ ...trainingDaysQuery(userId, monthKey(today ?? '')), enabled: today !== null });
   const trainedDates = trainingDays.data?.loaded.map((session) => session.localDate);
   const weeklyGoal = useKnownWeeklyGoal(userId, today);
-  const { startShown, cardsShown } = useSettledLayout({
+  const sectionsShown = useSettledSections({
     userId,
     today,
     trainedDates,
@@ -89,7 +90,19 @@ export function TodayView({
     program,
     programLoadStatus,
   });
-  const cards = [
+  const sections = [
+    <Fragment key="program">
+      <ProgramSummary userId={userId} program={program} />
+      <ProgramToday
+        program={program}
+        exercises={exercises}
+        unit={unit}
+        disabled={start.startingDay}
+        onStart={start.startFromPrescription}
+        onSkip={start.skipProgramDay}
+      />
+    </Fragment>,
+    <ThisWeekCard key="week" goal={weeklyGoal.status} today={today} trainedDates={trainedDates} />,
     <Fragment key="recap">
       <WeeklyRecapCard userId={userId} today={today} trainedDates={trainedDates} />
       <InstallCard userId={userId} />
@@ -159,35 +172,20 @@ export function TodayView({
         trainedDates={trainedDates}
         now={now}
       />
-      {startShown ? (
-        <>
-          <ProgramSummary userId={userId} program={program} />
-          <ProgramToday
-            program={program}
-            exercises={exercises}
-            unit={unit}
-            disabled={start.startingDay}
-            onStart={start.startFromPrescription}
-            onSkip={start.skipProgramDay}
-          />
-          <ThisWeekCard goal={weeklyGoal.status} today={today} trainedDates={trainedDates} />
-          <button
-            ref={startButton}
-            className={hasProgramDayToStart(program) ? 'button big' : 'button primary big'}
-            type="button"
-            disabled={start.startingDay}
-            onClick={start.startFreestyle}
-          >
-            Start workout
-          </button>
-          <p className="muted" style={{ textAlign: 'center' }}>
-            Freestyle: add exercises as you go.
-          </p>
-          {cards.slice(0, cardsShown)}
-        </>
-      ) : (
-        <ListSkeleton panels={1} />
-      )}
+      <button
+        ref={startButton}
+        className={hasProgramDayToStart(program) ? 'button big' : 'button primary big'}
+        type="button"
+        disabled={start.startingDay}
+        onClick={start.startFreestyle}
+      >
+        Start workout
+      </button>
+      <p className="muted" style={{ textAlign: 'center' }}>
+        Freestyle: add exercises as you go.
+      </p>
+      {sections.slice(0, sectionsShown)}
+      {sectionsShown < SECTIONS_THROUGH_WEEK && <ListSkeleton panels={1} />}
       {onboarding.open && (
         <FirstRunDialog
           userId={userId}

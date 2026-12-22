@@ -141,11 +141,6 @@
   background: var(--color-chrome);
 }
 
-.scene-grew {
-  margin: 0;
-  border-width: var(--border-width) 0 0;
-}
-
 .scene-art,
 .scene-art-label {
   display: block;

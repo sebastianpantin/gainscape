@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { savedGoalForToday, settledCardCount } from '../../web/src/features/workout/settled-layout-rules.ts';
+import { savedGoalForToday, settledSectionCount } from '../../web/src/features/workout/settled-layout-rules.ts';
 
 const TUESDAY = '2026-10-20';
 const goal = { weekStart: '2026-10-19', goal: 3, sessionsThisWeek: 1, streakWeeks: 4, nextGoal: null };
 
-describe('settledCardCount', () => {
-  it('counts the cards before the first one that still loads, so a late card never pushes a shown one', () => {
-    expect(settledCardCount([true, true, false, true])).toBe(2);
-    expect(settledCardCount([false, true])).toBe(0);
-    expect(settledCardCount([true, true])).toBe(2);
-    expect(settledCardCount([])).toBe(0);
+describe('settledSectionCount', () => {
+  it('counts the sections before the first one that still loads, so a late section never pushes a shown one', () => {
+    expect(settledSectionCount([true, true, false, true])).toBe(2);
+    expect(settledSectionCount([false, true])).toBe(0);
+    expect(settledSectionCount([true, true])).toBe(2);
+    expect(settledSectionCount([])).toBe(0);
   });
 });
 

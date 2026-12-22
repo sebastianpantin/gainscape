@@ -17,7 +17,6 @@ interface StoredAuthSession {
 }
 
 const MAX_USERNAME_LENGTH = 20;
-const FIRST_TRAIN_TIMEOUT_MS = 15_000;
 
 export function uniqueUsername(prefix: string): string {
   const suffix = `_${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
@@ -90,7 +89,7 @@ export async function register(page: Page, username: string, sessionKey = authSt
   );
   await page.goto('/');
   await signedInOnFirstLoad.dispose();
-  await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible({ timeout: FIRST_TRAIN_TIMEOUT_MS });
+  await expect(page.getByRole('button', { name: 'Start workout' })).toBeVisible();
 }
 
 export async function submitSignIn(page: Page, email: string, accountPassword = TEST_PASSWORD) {
