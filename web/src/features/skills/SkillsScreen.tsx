@@ -13,6 +13,9 @@ import { readyData } from '../../lib/query/query-state-rules.ts';
 import { TermHelp } from '../../components/TermHelp.tsx';
 import { skillXpMetric } from '../../lib/ui/last-seen-number-store.ts';
 import { useCountUp } from '../../lib/ui/use-count-up.ts';
+import { useQuery } from '@tanstack/react-query';
+import { claimableCountText } from '../../lib/diaries/diary-rules.ts';
+import { diaryClaimsQuery, diaryFactsQuery } from '../../lib/query/queries.ts';
 import { useBodyStatus } from './body-status.ts';
 
 function SkillCard({ userId, skillStanding: { skill, progress } }: { userId: string; skillStanding: SkillStanding }) {
@@ -75,12 +78,15 @@ interface SkillsScreenProps {
 export function SkillsScreen({ userId }: SkillsScreenProps) {
   const state = useStanding(userId);
   const body = useBodyStatus(userId);
+  const diaryFacts = useQuery(diaryFactsQuery(userId)).data?.loaded;
+  const diaryClaims = useQuery(diaryClaimsQuery(userId)).data?.loaded;
 
   if (state.status === 'failed')
     return <ScreenProblem heading={<h1 className="title">Skills</h1>} problem={state.problem} onRetry={state.retry} />;
   if (state.status === 'loading') return <ScreenSkeleton title="Skills" panels={0} tiles={6} />;
 
   const { standing } = state;
+  const diarySummary = claimableCountText(diaryFacts, diaryClaims);
   const bodySummary = bodySummaryText(readyData(body.recovery), readyData(body.volume));
 
   return (
@@ -96,6 +102,19 @@ export function SkillsScreen({ userId }: SkillsScreenProps) {
         <li>
           <Link className="button" to="/skills/quests">
             Quests
+            <Icon name="chevron" size={18} />
+          </Link>
+        </li>
+        <li>
+          <Link
+            className="button"
+            to="/skills/diaries"
+            aria-label={diarySummary ? `Diaries, ${diarySummary}` : undefined}
+          >
+            <span className="menu-label">
+              Diaries
+              {diarySummary && <span className="accent-text tiny">{diarySummary}</span>}
+            </span>
             <Icon name="chevron" size={18} />
           </Link>
         </li>

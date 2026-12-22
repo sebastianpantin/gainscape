@@ -101,6 +101,7 @@ function gym(level: number, hour: number, changes: { today?: string; streakWeeks
     recordDates: level < 5 ? [] : [today, today, '2026-06-01'],
     questPoints: level,
     streakWeeks,
+    diaryTiers: [],
     skillLevels: levels(level),
     today,
     hour,

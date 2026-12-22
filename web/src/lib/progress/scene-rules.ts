@@ -118,6 +118,7 @@ export interface SceneInput {
   recordDates: readonly string[];
   questPoints: number;
   streakWeeks: number;
+  diaryTiers: readonly number[];
   skillLevels: SkillLevels;
   today: string;
   hour: number;
@@ -129,6 +130,7 @@ export interface Scene {
   equipment: readonly SceneEquipment[];
   trophies: readonly TrophyMetal[];
   pennants: number;
+  diaryBooks: readonly number[];
   torch: SceneTorch | null;
   light: SceneLight;
   weather: SceneWeather;
@@ -174,7 +176,7 @@ function trophiesFor(recordDates: readonly string[], today: string): TrophyMetal
 }
 
 export function sceneFor(input: SceneInput): Scene {
-  const { totalLevel, recordDates, questPoints, streakWeeks, skillLevels, today, hour } = input;
+  const { totalLevel, recordDates, questPoints, streakWeeks, diaryTiers, skillLevels, today, hour } = input;
   const stage = stageFor(totalLevel);
   const props = SCENE_STAGES.slice(0, sceneStageIndex(stage) + 1).map((reached) => PROP_ADDED_BY_STAGE[reached]);
   return {
@@ -185,6 +187,7 @@ export function sceneFor(input: SceneInput): Scene {
     ),
     trophies: trophiesFor(recordDates, today),
     pennants: PENNANT_QUEST_POINTS.filter((points) => questPoints >= points).length,
+    diaryBooks: diaryTiers,
     torch: torchFor(streakWeeks),
     light: sceneLightFor(hour),
     weather: props.includes('window') ? sceneWeatherFor(today) : 'clear',
@@ -243,10 +246,12 @@ function trophyPhrases(trophies: readonly TrophyMetal[]): string[] {
 
 export function sceneLabel(scene: Scene): string {
   const light = scene.weather === 'snow' ? `${LIGHT_PHRASE[scene.light]} with snow outside` : LIGHT_PHRASE[scene.light];
+  const books = scene.diaryBooks.filter((tiers) => tiers > 0).length;
   const extras = [
     ...equipmentPhrases(scene.equipment),
     ...trophyPhrases(scene.trophies),
     ...(scene.pennants > 0 ? [formatCount(scene.pennants, 'quest pennant')] : []),
+    ...(books > 0 ? [formatCount(books, 'diary book')] : []),
     ...(scene.torch ? [`a torch for your ${streakText(scene.torch.streakWeeks)}`] : []),
   ];
   if (scene.stage === 'bare' && extras.length === 0) return `Your gym: a bare room with a rack, ${light}`;

@@ -43,7 +43,14 @@ export function loadProfileCacheFirst(userId: string, signal?: AbortSignal): Pro
 type PublicProfileChanges = Partial<
   Pick<
     Profile,
-    'displayName' | 'bio' | 'trainingFocus' | 'trainingSince' | 'badgeColor' | 'showWeights' | 'showBodyweight'
+    | 'displayName'
+    | 'bio'
+    | 'trainingFocus'
+    | 'trainingSince'
+    | 'badgeColor'
+    | 'titleKey'
+    | 'showWeights'
+    | 'showBodyweight'
   >
 >;
 
@@ -53,6 +60,7 @@ const PUBLIC_COLUMNS: Record<keyof PublicProfileChanges, string> = {
   trainingFocus: 'training_focus',
   trainingSince: 'training_since',
   badgeColor: 'badge_color',
+  titleKey: 'title_key',
   showWeights: 'show_weights',
   showBodyweight: 'show_bodyweight',
 };

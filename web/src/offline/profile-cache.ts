@@ -18,6 +18,7 @@ const profileSchema = z.object({
   trainingFocus: z.enum(TRAINING_FOCUSES).nullable(),
   trainingSince: z.number().nullable(),
   badgeColor: z.enum(BADGE_COLOR_KEYS),
+  titleKey: z.string().nullable().default(null),
   showWeights: z.boolean(),
   showBodyweight: z.boolean(),
   createdAt: z.string(),

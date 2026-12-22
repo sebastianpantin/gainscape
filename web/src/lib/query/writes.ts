@@ -33,6 +33,7 @@ export type Write =
   | { change: 'lift-goals-saved' }
   | { change: 'pins-changed'; userId: string }
   | { change: 'quest-started' }
+  | { change: 'title-claimed' }
   | { change: 'programs-changed'; userId: string }
   | { change: 'program-published'; userId: string }
   | { change: 'friend-removed'; friendId: string }
@@ -64,6 +65,7 @@ const ROOTS_CHANGED_BY: Record<Exclude<DataChange, 'account-reset'>, readonly Qu
     'feed',
     'hiscores',
     'quests',
+    'diaries',
     'training-days',
     'weekly-exercise-sets',
     'record-timeline',
@@ -83,9 +85,10 @@ const ROOTS_CHANGED_BY: Record<Exclude<DataChange, 'account-reset'>, readonly Qu
     'hiscores',
     'relative-strength',
     'dots-history',
+    'diaries',
   ],
   'timezone-changed': ['profile', 'weekly-goal', 'weekly-exercise-sets'],
-  'gear-changed': ['loadout', 'items'],
+  'gear-changed': ['loadout', 'items', 'diaries'],
   'exercise-saved': [
     'exercises',
     'collection',
@@ -101,6 +104,7 @@ const ROOTS_CHANGED_BY: Record<Exclude<DataChange, 'account-reset'>, readonly Qu
   'lift-goals-saved': ['lift-goals'],
   'pins-changed': ['collection', 'profile-preview'],
   'quest-started': ['quests'],
+  'title-claimed': ['diaries', 'profile', 'profile-preview'],
   'programs-changed': ['programs'],
   'program-published': ['enroll-choices'],
   'friend-removed': ['friends', 'feed', 'friend-profile'],

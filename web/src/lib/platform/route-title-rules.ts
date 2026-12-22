@@ -7,6 +7,7 @@ const SCREEN_TITLES: readonly (readonly [pattern: string, screen: string])[] = [
   ['/reveal', 'Workout saved'],
   ['/skills', 'Skills'],
   ['/skills/quests', 'Quests'],
+  ['/skills/diaries', 'Diaries'],
   ['/skills/body', 'Body'],
   ['/skills/:skillKey', 'Skill'],
   ['/collection', 'Collection'],

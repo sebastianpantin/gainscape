@@ -5,7 +5,7 @@
 
 ## Purpose
 
-The Skills tab (`/skills`) and its subpages. The tab itself stays short: totals, links to the quest board (`../quests/`, `/skills/quests`) and the Body page with a one-line summary, and the skill grid. Each skill card links to its skill page (`/skills/:skillKey`): level, XP, combat weight, then, for a body skill, its recovery and this week's sets, then the exercises that train it. The Body page (`/skills/body`) holds the Recovery body map and the weekly sets per muscle.
+The Skills tab (`/skills`) and its subpages. The tab itself stays short: totals, links to the quest board (`../quests/`, `/skills/quests`), the diaries (`../diaries/`, `/skills/diaries`) and the Body page with a one-line summary, and the skill grid. Each skill card links to its skill page (`/skills/:skillKey`): level, XP, combat weight, then, for a body skill, its recovery and this week's sets, then the exercises that train it. The Body page (`/skills/body`) holds the Recovery body map and the weekly sets per muscle.
 
 ## Map
 
@@ -19,7 +19,7 @@ The Skills tab (`/skills`) and its subpages. The tab itself stays short: totals,
 - Level math comes from the domain (`xpForLevel`, `MAX_LEVEL`); never re-derive thresholds here.
 - A skill with `combat_weight` 0 reads "Does not count toward combat".
 - Offline, the saved standing shows at once with its notice. Recovery and weekly sets need a connection and say so.
-- `/skills/quests` and `/skills/body` are static routes, so React Router ranks them above `/skills/:skillKey`; `route-title-rules.ts` also matches fixed patterns first. A key that is no skill renders "Skill not found" with a link back.
+- `/skills/quests`, `/skills/diaries` and `/skills/body` are static routes, so React Router ranks them above `/skills/:skillKey`; `route-title-rules.ts` also matches fixed patterns first. A key that is no skill renders "Skill not found" with a link back.
 - The skill page reads exercises through `useSkillMapExercises`, which shares `exerciseListQuery`'s key with `useBodyStatus`, so a body skill page loads the list once. `exerciseListLoadQuery` (which `exerciseListQuery` selects from) seeds from the device's exercise cache (`skillExercisesSeed`, stale at once), so every consumer, Program plan included, starts from the same offline copy; `exercisesTrainingSkill` drops archived ones.
 - Only body skills (`isBodySkill`) get recovery and weekly sets; cardio skills train no muscle. `MuscleStatus` owns the `useBodyStatus` call, so a cardio page fetches no recent sets.
 - The Body summary uses the Recovery legend's groups: "n recovering" when any muscle is recovering, else "n almost fresh", else "all fresh"; and how many muscles reached the band ("n of 7 at target"), so a fresh week reads as progress, not a deficit. The skill page's "Fresh in 14h" covers both recovering and almost fresh. Until either half loads the link reads just "Body". Its `aria-label` (`Body, <summary>`) supplies the pause; a visually hidden comma inside the flex label comes out as `Body ,`.

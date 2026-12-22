@@ -30,6 +30,7 @@ const NEW_LIFTER: SceneInput = {
   recordDates: [],
   questPoints: 0,
   streakWeeks: 0,
+  diaryTiers: [],
   skillLevels: {},
   today: TODAY,
   hour: 12,
@@ -55,6 +56,7 @@ describe('sceneFor', () => {
       equipment: [],
       trophies: [],
       pennants: 0,
+      diaryBooks: [],
       torch: null,
       light: 'day',
       weather: 'clear',
@@ -268,6 +270,15 @@ describe('sceneLabel', () => {
     ).toBe('Your gym: a rack, plates on the wall, a banner, a window, 2 gold trophies and 1 bronze trophy, at dawn');
     expect(sceneLabel(sceneFor({ ...NEW_LIFTER, totalLevel: 15, questPoints: 1, hour: 19 }))).toBe(
       'Your gym: a rack, plates on the wall and 1 quest pennant, at dusk',
+    );
+  });
+
+  it('counts the diaries with a book on the shelf', () => {
+    expect(sceneLabel(sceneFor({ ...NEW_LIFTER, diaryTiers: [0, 0, 0, 0] }))).toBe(
+      'Your gym: a bare room with a rack, in daylight',
+    );
+    expect(sceneLabel(sceneFor({ ...NEW_LIFTER, diaryTiers: [3, 0, 1, 0] }))).toBe(
+      'Your gym: a rack and 2 diary books, in daylight',
     );
   });
 

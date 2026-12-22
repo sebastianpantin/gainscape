@@ -118,6 +118,14 @@ A scroll runs one challenge: supersets of reps (optionally at a percentage of th
 
 A quest has required levels and quests, steps (a challenge workout, a volume target, a record, or a number of sessions) and an XP reward. You start one with `start-quest`. A session counts only if it ended after the start, and advances at most one step. Progress moves only when `complete-session` syncs a scored session; edits, deletes and rebuilds never touch it. The reward is an XP grant anchored at a session, re-applied there on every replay.
 
+## Achievement diaries
+
+Owning modules: `diaries.ts`; tasks and titles in `diary-catalog.ts`.
+
+A diary has four tiers, easy to elite, each a list of tasks and a title. The tiers do not depend on each other. Tasks are judged from facts the `diary_facts` database function gathers over every scored session, so workouts from before the diaries count; history-only sessions do not. A lift task compares the logged load with your bodyweight around that day.
+
+You claim a finished tier with `claim-title`. A claim is kept: later edits and deletes never take a title away, and no XP rides on it. The title you wear shows on your profile, friends included, and each claim makes that diary's book on the gym shelf taller.
+
 ## Programs
 
 Owning modules: `program-*.ts`, `load-rounding.ts`, `rpe-chart.ts`; templates in `catalog/program-templates/`.
@@ -142,6 +150,7 @@ All derived data is recomputable from logged sets. Sessions replay by start time
 - A game rule: its `domain/` module. Test with `make test-domain`, then `make test-web`.
 - A tuning constant: `balance.ts`, bumping `BALANCE_VERSION` if stored data moves. Run `make test-domain` and `make sim-check`.
 - Skills, exercises, items, drops, quests: `catalog/*.yaml`, then `make catalog`. Test with `make test-catalog`.
+- A diary task or title: `domain/diary-catalog.ts`. Never rename a diary key or tier: claims are stored under them. Test with `make test-domain` and `make test-catalog`.
 - A program template: `catalog/program-templates/` (versioned). Run `make test-catalog` and `make test-domain`.
 - Sync, replay, loot storage, edits: `supabase/functions/`. Run `make test-integration` (stack).
 - SQL functions and policies: a new migration. Run `make test-db` (stack).

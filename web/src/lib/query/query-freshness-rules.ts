@@ -5,6 +5,7 @@ export const FRESH_FOR_MS = 60_000;
 export const HOME_FRESH_FOR_MS = 5 * FRESH_FOR_MS;
 
 export const HOME_QUERY_ROOTS: readonly QueryRoot[] = [
+  'diaries',
   'loadout',
   'quests',
   'rarest-drop',

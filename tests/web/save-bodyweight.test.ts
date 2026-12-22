@@ -34,6 +34,7 @@ const PROFILE: Profile = {
   trainingFocus: null,
   trainingSince: null,
   badgeColor: 'gold',
+  titleKey: null,
   showWeights: true,
   showBodyweight: false,
   createdAt: '2026-10-01T08:00:00.000Z',

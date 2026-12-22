@@ -64,6 +64,7 @@ const PROFILE_ROW = {
   training_focus: null,
   training_since: null,
   badge_color: 'gold',
+  title_key: null,
   show_weights: true,
   show_bodyweight: false,
   created_at: '2026-10-01T08:00:00.000Z',

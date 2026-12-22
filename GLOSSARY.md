@@ -78,6 +78,24 @@ _Avoid_: discomfort, injury score
 A personal best the server awards on a set: a rep max, most reps, or a best Cardio or Hold.
 _Avoid_: PR (in prose), best set
 
+## Diaries
+
+**Diary**:
+A themed checklist of feats, split into four Tiers: easy, medium, hard and elite.
+_Avoid_: achievement list, journal
+
+**Tier**:
+One difficulty step of a Diary: its tasks and the Title they unlock. Tiers of one Diary can be finished in any order. (Items have tiers too; say "gear tier" for those.)
+_Avoid_: level, stage
+
+**Title**:
+The name a Tier grants, worn on the profile. The lifter wears one at a time, or none.
+_Avoid_: badge (that is the profile icon), rank
+
+**Claim**:
+Taking the Title of a finished Tier. A Claim is permanent, whatever happens to the workouts behind it.
+_Avoid_: unlock, redeem
+
 ## Programs
 
 **Program template**:

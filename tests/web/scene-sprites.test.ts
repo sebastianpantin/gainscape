@@ -39,6 +39,7 @@ function sceneAt(stage: SceneStage, extras: Partial<Omit<SceneInput, 'totalLevel
     recordDates: [],
     questPoints: 0,
     streakWeeks: 0,
+    diaryTiers: [],
     skillLevels: {},
     today: TODAY,
     hour: 12,
@@ -55,6 +56,7 @@ const FULLEST: Scene = sceneFor({
   recordDates: THREE_RECORDS,
   questPoints: 99,
   streakWeeks: 52,
+  diaryTiers: [4, 4, 4, 4],
   skillLevels: EVERY_SKILL_MAXED,
   today: TODAY,
   hour: 23,
@@ -90,6 +92,7 @@ describe('sceneSprite', () => {
           recordDates: THREE_RECORDS,
           questPoints: 21,
           streakWeeks: 12,
+          diaryTiers: [1, 2, 3, 4],
           skillLevels: EVERY_SKILL_MAXED,
           hour: LIGHT_HOUR[light],
         }),
@@ -151,6 +154,17 @@ describe('sceneSprite', () => {
     );
     expect(counts[0]).toBe(0);
     for (let index = 1; index < counts.length; index++) expect(counts[index]).toBeGreaterThan(counts[index - 1]);
+  });
+
+  it('shelves a book per diary that grows with every title', () => {
+    const bare = sceneSprite(sceneAt('bare'));
+    const heightAt = (tiers: number) => {
+      const added = addedPixels(bare, sceneSprite(sceneAt('bare', { diaryTiers: [0, tiers, 0, 0] })));
+      return added.reduce((tallest, pixel) => Math.max(tallest, pixel.h), 0);
+    };
+    expect(addedPixels(bare, sceneSprite(sceneAt('bare', { diaryTiers: [0, 0, 0, 0] })))).toEqual([]);
+    expect(heightAt(1)).toBeGreaterThan(1);
+    for (const tiers of [2, 3, 4]) expect(heightAt(tiers)).toBeGreaterThan(heightAt(tiers - 1));
   });
 
   it.each([...SCENE_EQUIPMENT])('draws the %s once its skill brings it in', (piece) => {

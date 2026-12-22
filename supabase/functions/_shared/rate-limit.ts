@@ -9,6 +9,7 @@ type RateLimitBucket =
   | 'export_data_hour'
   | 'delete_account_hour'
   | 'quest_start_hour'
+  | 'diary_claim_hour'
   | 'garmin_import_day';
 
 const RATE_LIMITED = 'PT429';

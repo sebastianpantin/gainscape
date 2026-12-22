@@ -12,6 +12,7 @@ const SECTION_OF_USER_TABLE: Record<string, string> = {
   crafts: 'crafts',
   deleted_sessions: 'deletedSessions',
   drop_luck: 'dropLuck',
+  diary_claims: 'diaryClaims',
   drops: 'drops',
   events: 'events',
   exercise_maxes: 'exerciseMaxes',

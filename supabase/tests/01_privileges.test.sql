@@ -70,6 +70,7 @@ select results_eq(
     ('profiles', 'display_name'),
     ('profiles', 'show_bodyweight'),
     ('profiles', 'show_weights'),
+    ('profiles', 'title_key'),
     ('profiles', 'training_focus'),
     ('profiles', 'training_since')$$,
   'authenticated updates exactly the allowlisted columns'

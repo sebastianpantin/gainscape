@@ -12,6 +12,7 @@ const view: ProfileView = {
   trainingFocus: 'strength',
   trainingSince: 2019,
   badgeColor: 'blue',
+  titleKey: null,
   joinedAt: '2026-09-01T10:00:00.000Z',
   showWeights: true,
   relation: 'friend',
@@ -35,6 +36,7 @@ describe('cardProfileOf', () => {
       trainingFocus: 'strength',
       trainingSince: 2019,
       badgeColor: 'blue',
+      titleKey: null,
       createdAt: '2026-09-01T10:00:00.000Z',
     });
   });

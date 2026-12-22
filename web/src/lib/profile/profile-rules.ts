@@ -28,6 +28,7 @@ export interface Profile {
   trainingFocus: TrainingFocus | null;
   trainingSince: number | null;
   badgeColor: BadgeColor;
+  titleKey: string | null;
   showWeights: boolean;
   showBodyweight: boolean;
   createdAt: string;
@@ -82,6 +83,7 @@ export const profileRowSchema = z.object({
   training_focus: z.enum(TRAINING_FOCUSES).nullable(),
   training_since: z.number().nullable(),
   badge_color: z.enum(BADGE_COLOR_KEYS),
+  title_key: z.string().nullable(),
   show_weights: z.boolean(),
   show_bodyweight: z.boolean(),
   created_at: z.string(),
@@ -112,6 +114,7 @@ export function profileFromRows(
     trainingFocus: publicRow.training_focus,
     trainingSince: publicRow.training_since,
     badgeColor: publicRow.badge_color,
+    titleKey: publicRow.title_key,
     showWeights: publicRow.show_weights,
     showBodyweight: publicRow.show_bodyweight,
     createdAt: publicRow.created_at,

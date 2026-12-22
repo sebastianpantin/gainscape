@@ -15,6 +15,7 @@ The database access layer for the Edge Functions. Each module wraps the SQL for 
 - `sessions.ts` (session and set rows, `lockUser`, edit writes) and `set-columns.ts` (derived, prescription snapshot and skill XP row mappers, no SQL). Input columns and set kinds come from the domain `set-codec.ts`.
 - `history.ts`, `records.ts`, `strength.ts`: replay inputs and derived caches.
 - `loot.ts`, `events.ts`, `gear.ts`, `challenges.ts`, `catalog.ts`, `rebuild.ts`: one concern each.
+- `diaries.ts`: diary facts and title claims, for `claim-title`.
 - `quests.ts`: quest definitions and progress, quest XP grants for replay, and `advanceQuestsForSession` for `complete-session`.
 
 ## Rules and gotchas

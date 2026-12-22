@@ -5,7 +5,7 @@ import { type Standing, standingFrom } from '../progress/standing-rules.ts';
 
 export type CardProfile = Pick<
   Profile,
-  'username' | 'displayName' | 'bio' | 'trainingFocus' | 'trainingSince' | 'badgeColor' | 'createdAt'
+  'username' | 'displayName' | 'bio' | 'trainingFocus' | 'trainingSince' | 'badgeColor' | 'titleKey' | 'createdAt'
 >;
 
 export function cardProfileOf(view: ProfileView): CardProfile {
@@ -16,6 +16,7 @@ export function cardProfileOf(view: ProfileView): CardProfile {
     trainingFocus: view.trainingFocus,
     trainingSince: view.trainingSince,
     badgeColor: view.badgeColor,
+    titleKey: view.titleKey,
     createdAt: view.joinedAt,
   };
 }

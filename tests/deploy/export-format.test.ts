@@ -73,6 +73,12 @@ const V12_KEYS = [
   ...V11_KEYS.slice(V11_KEYS.indexOf('garminActivities') + 1),
 ];
 
+const V13_KEYS = [
+  ...V12_KEYS.slice(0, V12_KEYS.indexOf('quests') + 1),
+  'diaryClaims',
+  ...V12_KEYS.slice(V12_KEYS.indexOf('quests') + 1),
+];
+
 const TOP_LEVEL_KEYS_BY_VERSION: Record<number, readonly string[]> = {
   6: V6_KEYS,
   7: V7_KEYS,
@@ -81,6 +87,7 @@ const TOP_LEVEL_KEYS_BY_VERSION: Record<number, readonly string[]> = {
   10: V9_KEYS,
   11: V11_KEYS,
   12: V12_KEYS,
+  13: V13_KEYS,
 };
 
 describe('the data export format', () => {

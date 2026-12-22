@@ -216,6 +216,8 @@ begin
   from public.sessions s where s.id = session_id;
   insert into public.quest_completion_xp (user_id, quest_id, skill_id, xp)
   values (give_everything.owner, completed_quest, skill, 100);
+  insert into public.diary_claims (user_id, title_key) values (give_everything.owner, 'iron_easy');
+  update public.profiles set title_key = 'iron_easy' where id = give_everything.owner;
 end;
 $$;
 
