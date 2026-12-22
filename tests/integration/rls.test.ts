@@ -413,6 +413,7 @@ describe('function execution rights', () => {
       'copy_program',
       'craft',
       'delete_program',
+      'diary_facts',
       'end_enrollment',
       'enroll_program',
       'enrollment_facts',
