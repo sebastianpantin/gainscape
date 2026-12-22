@@ -14,6 +14,7 @@ import {
 } from '../progress/weekly-goal-rules.ts';
 import { numericColumn, parsedRows } from '../rows.ts';
 import { isCalendarDate, shiftWeek, weekKey } from '../ui/date-bucket-rules.ts';
+import { relativeRecordGain } from '../workout/record-gain-rules.ts';
 import { describeRecord } from '../workout/record-text-rules.ts';
 import { type PeriodCompare, sessionTotals, totalsCompareRows } from './period-compare-rules.ts';
 import { personalRecordSchema } from './pr-timeline-rules.ts';
@@ -108,10 +109,6 @@ function levelUpTexts(levelUps: readonly LevelUp[], skillNames: ReadonlyMap<stri
   return [...spans].map(([skill, { from, to }]) => `${skillNames.get(skill) ?? skill} ${from} to ${to}`);
 }
 
-function gainFraction(current: number | null, previous: number | null): number {
-  return current === null || previous === null || previous <= 0 ? 0 : current / previous - 1;
-}
-
 interface WeekRecord {
   record: PersonalRecordSummary;
   totalLoadKg: number | null;
@@ -127,18 +124,7 @@ function weekRecords(rows: readonly WeeklyRecapSessionRow[]): WeekRecord[] {
 }
 
 function relativeGain({ record, totalLoadKg }: WeekRecord): number {
-  if (record.kind === 'cardio') {
-    return Math.max(
-      0,
-      ...record.records.map(({ kind, value, previous }) =>
-        kind === 'pace' ? gainFraction(previous, value) : gainFraction(value, previous),
-      ),
-    );
-  }
-  if (record.kind === 'bodyweight_reps') return gainFraction(record.reps, record.previousReps);
-  if (record.loadKg === null || record.previousLoadKg === null) return 0;
-  const total = totalLoadKg ?? record.loadKg;
-  return gainFraction(total, total - record.loadKg + record.previousLoadKg);
+  return relativeRecordGain(record, totalLoadKg);
 }
 
 function recordHighlight(

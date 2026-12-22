@@ -822,3 +822,13 @@
     transform: translate(3px, 1px);
   }
 }
+
+.share-card {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 270px;
+  block-size: auto;
+  aspect-ratio: 4 / 5;
+  background: var(--color-well);
+  margin-inline: auto;
+}

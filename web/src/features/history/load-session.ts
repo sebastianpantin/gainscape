@@ -9,6 +9,7 @@ export interface Loaded {
   exercises: Exercise[];
   original: SessionEdit;
   xpBasis: SessionEdit;
+  summaryOutdated?: true;
 }
 
 export async function loadSession(sessionId: string, loadExercises: () => Promise<Exercise[]>): Promise<Loaded | null> {

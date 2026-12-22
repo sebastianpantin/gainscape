@@ -11,6 +11,7 @@ The post-workout reveal at `/reveal`: XP per skill, level-ups, gear and challeng
 
 - `RevealScreen.tsx`: the screen and its choreography. `LootPanel.tsx`: the chest and its loot run.
 - `reveal-rules.ts`: pure timeline, skip rules and every text the reveal shows (bonuses, challenge outcome, notices). Record lines come from `../../lib/workout/record-text-rules.ts`, shared with the Stats PR timeline. Put new decisions here.
+- Share card: `ShareCardPanel.tsx` (the preview and the button), `share-card-rules.ts` (what the picture says), `share-card-layout.ts` (where everything goes, as a pure list of rectangles, texts and sprites), `share-card-canvas.ts` (paints that list and makes the PNG).
 - `../../offline/finish-outcome.ts`: the Finish outcome the screen shows, remembered in `sessionStorage`.
 - The summary types live in `@domain/types.ts` and are produced by `complete-session`.
 
@@ -22,6 +23,14 @@ The post-workout reveal at `/reveal`: XP per skill, level-ups, gear and challeng
 - Nothing plays for a history-only save or without a summary: `reveal-still` on `main` turns animations off. It stays on once the choreography settles, so rows that load late appear without animating. Under `prefers-reduced-motion` it starts settled; `e2e/a11y.spec.ts` asserts that.
 - The level-up cue (chime and vibration via `../../lib/platform/celebration-effects.ts`, as the training-device settings allow) primes audio on mount, waits for a suspended context to resume, fires once at the peak of the takeover card with its tier (`LEVEL_UP_CELEBRATIONS`), and never after a skip. A plain level up keeps `LEVEL_UP_CELEBRATION`, which `e2e/reveal.spec.ts` asserts by its vibration.
 - Loot with drops is a separate tap on `Open loot` (`LootPanel.tsx`); a skip of the reveal never opens it. The tap marks the remembered outcome opened (`markFinishLootOpened`), only when the reveal shows that same outcome, so an older reveal reached with Back leaves it alone; until then Train shows a chest in the gym that links back here. Opening fills a `role="status"` region with every row at once, so it announces once, and moves focus to the `Loot` heading. `lootSequence` (`loot-rules.ts`) only stages when each row appears: commonest first and a pet last, longer pauses before rarer drops, the whole run capped. The fanfare, flash and (for legendary) shake fire as the rarest drop lands, not on the tap. A tap or Escape during the run shows everything and plays a pending fanfare at once; reduced motion skips the run. Each row scrolls itself into view as it lands, because the panel sits at the bottom of the reveal.
+- Share card:
+  - It carries only the date, duration, total XP, level ups, best record, rarest drop, character, pet and gym. Never add a name, handle, note, bodyweight or effort: the picture leaves the app.
+  - The PNG is ready before the tap, because Safari allows `navigator.share` only inside the tap: never put an `await` before `sharePicture`. It is drawn once the reveal settles and again when the loot is shown; a refetch keeps the drawn picture, so coming back from the share sheet does not disable the button.
+  - Loot stays off the picture until the chest has been opened, or the preview would spoil it. That includes a new pet beside the character: the server already holds it, and the newest pet is the companion.
+  - The preview is the canvas itself: the Pages CSP (`img-src 'self' data:`) blocks a `blob:` image.
+  - `share-card-canvas.ts` and the layout load through a dynamic import, after the reveal settles; keep them out of static imports.
+  - Text sizes are multiples of 8 because Silkscreen draws on an eighth of an em; other sizes blur. Sprites scale by whole numbers, and the gym grows when there is less to list. Colours are token names read from the page's CSS. Judge changes in the `/design` gallery (`../design/share-card-samples.ts`).
+  - A closed share sheet (`AbortError`) shows nothing; any other failure downloads the file.
 - Notices: `challengeNotAppliedText` when the draft planned a challenge but the summary has none (history-only saves keep the scroll; otherwise `complete-session` could not claim a scroll or the challenge or scroll is retired). `unappliedChangesText` when `storedContentDiffers` is set: the server already had this session with other content and stored nothing.
 - `challengeFailReason` says the target rose when the server's `targetLoadsKg` floor is above the planned load, which happens when the e1RM rose since the challenge started.
 - A hold or carry record (a `cardio` summary on a lift with a measure) reads in metres or seconds in either unit setting.
@@ -32,8 +41,8 @@ The post-workout reveal at `/reveal`: XP per skill, level-ups, gear and challeng
 
 ## Testing
 
-- Unit (`make test-web`): `tests/web/reveal-rules.test.ts`, `loot-sequence.test.ts`, `record-text-rules.test.ts`, `tests/web/finish-outcome.test.ts` (storage faked with `tests/web/memory-storage.ts`).
-- E2E (stack): `reveal.spec.ts` (skip, cue, loot tap, reduced motion), `loot.spec.ts`, `challenges.spec.ts`, `a11y.spec.ts`, and the flows that finish a workout.
+- Unit (`make test-web`): `tests/web/reveal-rules.test.ts`, `loot-sequence.test.ts`, `share-card-rules.test.ts`, `share-card-layout.test.ts` (nothing leaves the card, no texts overlap), `share-picture.test.ts`, `record-text-rules.test.ts`, `tests/web/finish-outcome.test.ts` (storage faked with `tests/web/memory-storage.ts`).
+- E2E (stack): `reveal.spec.ts` (skip, cue, loot tap, reduced motion), `loot.spec.ts`, `share-card.spec.ts` (`navigator.share` stubbed; only a real iPhone proves the sheet opens), `challenges.spec.ts`, `a11y.spec.ts`, and the flows that finish a workout.
 
 ## Manual Notes
 
