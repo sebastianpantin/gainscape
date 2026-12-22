@@ -34,6 +34,7 @@ Past workouts in the Collection tab: a paged session list (`/collection/history`
 - Warm-up rows are muted (`warmup` class) in both the read-only list and the edit rows, and always keep a non-colour cue: the ` · warm-up` text in the read-only list and the pressed `Warm-up set N` toggle (visible text `Warm-up`) when editing.
 - Removing a set that is saved on the server asks first in a `ConfirmDialog` (`removingSetAsksFirst`); a set added in this edit goes at once; Undo my changes restores it, its toast's Undo the edits.
 - `Share this workout` (`../summary/PastShareCard.tsx`) draws the same picture as the reveal from the stored summary, with today's character and gym. It hides while there are unsaved changes, and after a save until the workout has reloaded, because the summary would not match the sets.
+- `Repeat this workout` (`RepeatWorkout.tsx`, `startDraftFromPastWorkout`) opens a local Draft with this Session's own sets, so ramps and warm-ups survive; each lift card still shows `Last time`. Effort and pain are left out because they describe the old sets, and the Draft has no program or challenge, so repeating never advances a program. With unsaved changes it is disabled in place, not hidden: it sits above the set fields, so hiding it would move them mid-edit. It is also disabled while a Draft is open.
 - An edit never changes the session length or RPE.
 - Handle failures through `failureAction` and `failureText`, not ad hoc branches. New set ids come from `withNewSetIds`.
 
@@ -41,7 +42,7 @@ Past workouts in the Collection tab: a paged session list (`/collection/history`
 
 - Unit (`make test-web`): `tests/web/session-edit.test.ts` is the place for the first failing test; `session-editor.test.ts` for the save and delete flow (fake ports); `history-rules.test.ts`, `history-overview-rules.test.ts`.
 - Integration (stack): `tests/integration/history-paging.test.ts`, `edit-session.test.ts`, `delete-session.test.ts`.
-- E2E (stack): `e2e/history.spec.ts` (edits, Back keeping 55 loaded workouts and scroll, also after a save, conflicts, deletes elsewhere, a save whose refresh fails), `e2e/a11y.spec.ts`.
+- E2E (stack): `e2e/history.spec.ts` (edits, Back keeping 55 loaded workouts and scroll, also after a save, conflicts, deletes elsewhere, a save whose refresh fails, repeating), `e2e/a11y.spec.ts`.
 
 ## Manual Notes
 
