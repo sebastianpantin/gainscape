@@ -1,3 +1,14 @@
+- prs: [264, 266, 267, 268, 270, 271]
+  version: 0.32.0
+  date: 2026-12-22
+  title: Your week is in
+  items:
+    - Every training week now gets a recap. Train tells you when your week is in, with your XP by skill, level-ups, best record, best drop and weekly goal. Older weeks are under Weekly recap in Stats.
+    - Share a workout as a picture of your character in their gym, with your XP, level-ups, best record and rarest drop. Tap Share workout after you finish, or Share this workout on a past one. Loot stays out of the picture until you open the chest.
+    - Workouts feel more alive. Tick a set and its XP flies into a bar that shows how close the skill is to its next level, while your character lifts, rests and gets up with you. After you finish, your skill bars fill and roll over level by level.
+    - Following a program now starts with working weights filled in, from your last 12 weeks of training or a light start for a lift that is new to you. Check them before you begin. 5/3/1 no longer warns about normal supplemental sets.
+    - Gainscape opens faster on a slow connection, runs lighter during a workout, and saves, edits and deletes workouts quicker. A weight you type is no longer added onto last session's number when that arrives late.
+    - Getting around is easier. Tabs return to where you left them, exercise search puts the lifts you do first, and Decline is back on screen for friend requests from long usernames.
 - prs: [259]
   version: 0.31.0
   date: 2026-11-27
