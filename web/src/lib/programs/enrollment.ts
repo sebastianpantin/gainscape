@@ -5,6 +5,7 @@ import {
   type EnrollmentIo,
   type EnrollmentServer,
   forgetStoredEnrollment,
+  outdateStoredEnrollment,
   forgetStoredSession,
   refreshEnrollment,
   refreshEnrollmentFacts,
@@ -41,6 +42,7 @@ import {
   programLoadStatus,
   type ProgramRefreshState,
   programStatusText,
+  savedProgramLoadStatus,
   type SkipDayEvent,
 } from './program-today-rules.ts';
 
@@ -155,7 +157,7 @@ export async function loadEnrollChoicesCacheFirst(userId: string): Promise<Enrol
 
 export async function enroll(userId: string, payload: EnrollProgramPayload): Promise<void> {
   await enrollProgram(payload);
-  forgetEnrollment(userId);
+  outdateStoredEnrollment(deviceStorage(), userId);
 }
 
 export function forgetEnrollment(userId: string): void {
@@ -209,5 +211,12 @@ export function useActiveProgram(userId: string) {
     forgetEnrollment(userId);
   };
 
-  return { ...saved, loadStatus, statusText: programStatusText(loadStatus), adjust, stop };
+  return {
+    ...saved,
+    loadStatus,
+    savedLoadStatus: savedProgramLoadStatus(loadStatus, stored),
+    statusText: programStatusText(loadStatus),
+    adjust,
+    stop,
+  };
 }

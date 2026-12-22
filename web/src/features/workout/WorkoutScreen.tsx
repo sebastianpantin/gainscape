@@ -118,7 +118,7 @@ export function WorkoutScreen({ userId }: WorkoutScreenProps) {
   const {
     program: activeProgram,
     templates: programTemplates,
-    loadStatus: programLoadStatus,
+    savedLoadStatus: programLoadStatus,
     adjust: adjustProgram,
   } = useActiveProgram(userId);
   const rest = useRestTimer(userId);

@@ -1,6 +1,6 @@
 import { levelProgress } from '@domain/index.ts';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { type CharacterPose } from '../../components/character-sprites.ts';
 import { CharacterFigure, GymScene, LootChestIcon, QuestScrollIcon } from '../../components/PixelArt.tsx';
@@ -16,6 +16,7 @@ import { loadoutQuery, profileQuery, questsQuery } from '../../lib/query/queries
 import { activeQuestLine } from '../../lib/quests/quest-rules.ts';
 import { deviceLocalDate } from '../../lib/ui/date-bucket-rules.ts';
 import { skillXpMetric } from '../../lib/ui/last-seen-number-store.ts';
+import { useToast } from '../../lib/ui/toast.ts';
 import { useCountUp } from '../../lib/ui/use-count-up.ts';
 import { hasUnopenedFinishLoot } from '../../offline/finish-outcome.ts';
 import { characterPoseFrom } from './character-pose-rules.ts';
@@ -136,6 +137,10 @@ export function TrainingHero({ userId, standing, unit, today, trainedDates, now 
       },
   );
   const growthText = useSceneGrowth(userId, scene);
+  const { showToast } = useToast();
+  useEffect(() => {
+    if (growthText) showToast(growthText);
+  }, [growthText, showToast]);
 
   return (
     <section className="panel training-hero" aria-labelledby={headingId}>
@@ -162,11 +167,6 @@ export function TrainingHero({ userId, standing, unit, today, trainedDates, now 
         <QuestScrollLink userId={userId} unit={unit} />
         <LootChestLink userId={userId} />
       </div>
-      {growthText && (
-        <p className="notice scene-grew" role="status">
-          {growthText}
-        </p>
-      )}
     </section>
   );
 }

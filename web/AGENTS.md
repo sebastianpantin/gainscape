@@ -15,6 +15,7 @@ The React 19 PWA and its Vite root. Source lives in `src/`, static assets in `pu
 
 ## Rules and gotchas
 
+- `build/font-preload-plugin.ts` preloads the two fonts of the first screen, because a late font swap wraps lines and moves buttons; the build fails if a font file is renamed.
 - `src/zod-config.ts` joins the `vendor-zod` chunk so `jitless` is set as soon as zod loads, before any chunk can trip zod's `new Function` probe against the Pages CSP (`e2e/pages/csp.spec.ts`). Keep it in that chunk group.
 - `resolve.alias` swaps `@supabase/realtime-js` and `@supabase/storage-js` for `src/lib/platform/left-out-supabase-clients.ts`: `supabase-js` always imports both, the app uses neither, and they were 84 kB of the first load. Drop the alias before using a channel or a bucket.
 - `.env.development` holds the local CLI stack's publishable key, the same for every install. `VITE_SUPABASE_URL` stays unset locally, so the client uses the `/sb` proxy. Never commit a hosted URL or key; production values come from the build environment (`../docs/production-auth.md`).

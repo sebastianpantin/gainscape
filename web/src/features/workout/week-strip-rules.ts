@@ -60,7 +60,7 @@ export function thisWeekView(
     days: loaded ? weekStripDays(trainedDates, today) : null,
     streak: goalStatus ? streakText(goalStatus.streakWeeks) : null,
     summary: goalStatus ? weekProgressText(goalStatus) : countText,
-    offerGoal: goalStatus === null && countText !== null,
+    offerGoal: goalStatus === null && (status !== undefined || countText !== null),
     risk: goalStatus && today !== null ? streakRiskText(goalStatus, today) : null,
   };
 }

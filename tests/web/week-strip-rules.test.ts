@@ -73,10 +73,18 @@ describe('thisWeekView', () => {
   const noGoal = { ...goal, goal: null, streakWeeks: 0 };
 
   it('reserves the strip and the summary line while the profile or the training days load', () => {
-    for (const view of [thisWeekView(undefined, null, undefined), thisWeekView(noGoal, WEDNESDAY, undefined)]) {
-      expect(view).toMatchObject({ days: null, summary: null, offerGoal: false, risk: null });
-    }
+    expect(thisWeekView(undefined, null, undefined)).toMatchObject({
+      days: null,
+      summary: null,
+      offerGoal: false,
+      risk: null,
+    });
     expect(WEEKDAY_LETTERS.join('')).toBe('MTWTFSS');
+  });
+
+  it('offers a goal as soon as none is known to be set, so its line does not arrive with the count', () => {
+    expect(thisWeekView(noGoal, WEDNESDAY, undefined)).toMatchObject({ days: null, summary: null, offerGoal: true });
+    expect(thisWeekView(undefined, WEDNESDAY, ['2026-10-19']).offerGoal).toBe(true);
   });
 
   it('counts this week and offers a goal to a lifter without one', () => {

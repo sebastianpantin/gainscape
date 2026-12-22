@@ -6,6 +6,7 @@ import { defineConfig } from 'vite';
 import { readChangelog } from './build/changelog.ts';
 import { previewPort, webPort } from './build/ports.ts';
 import { preconnectPlugin } from './build/preconnect-plugin.ts';
+import { fontPreloadPlugin } from './build/font-preload-plugin.ts';
 import { serviceWorkerPlugin } from './build/service-worker-plugin.ts';
 
 const localSupabaseApi = `http://127.0.0.1:${process.env.SUPABASE_API_PORT ?? 54321}`;
@@ -45,6 +46,7 @@ export default defineConfig({
     react(),
     ...(process.env.GAINSCAPE_PLAIN_HTTP ? [] : [basicSsl()]),
     preconnectPlugin(),
+    fontPreloadPlugin(),
     serviceWorkerPlugin(),
   ],
   resolve: {

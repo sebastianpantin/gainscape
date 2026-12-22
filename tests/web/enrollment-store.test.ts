@@ -12,6 +12,7 @@ import {
   type EnrollmentServer,
   eraseStoredEnrollment,
   forgetStoredEnrollment,
+  outdateStoredEnrollment,
   forgetStoredSession,
   recordFinishedWorkout,
   refreshEnrollment,
@@ -428,6 +429,20 @@ describe('forgetting the stored Enrollment', () => {
       enrollment: null,
       facts: [],
     });
+  });
+
+  it('stays refreshed, so a lifter who stopped is known offline to follow nothing', () => {
+    const storage = storedWithEnrollment();
+    storeRecord(storage, USER_ID, { enrollment: madcowEnrollmentRow(), refreshed: true });
+    forgetStoredEnrollment(storage, USER_ID);
+    expect(storedEnrollment(storage, USER_ID).refreshed).toBe(true);
+  });
+
+  it('no longer counts as refreshed after enrolling, so the new enrollment is loading rather than missing', () => {
+    const storage = storedWithEnrollment();
+    storeRecord(storage, USER_ID, { enrollment: madcowEnrollmentRow(), refreshed: true });
+    outdateStoredEnrollment(storage, USER_ID);
+    expect(storedEnrollment(storage, USER_ID)).toMatchObject({ enrollment: null, refreshed: false });
   });
 
   it('erases the whole stored copy of one user', () => {

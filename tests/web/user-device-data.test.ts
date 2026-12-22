@@ -33,6 +33,7 @@ import { programListCache } from '../../web/src/offline/program-list-cache.ts';
 import { questsCache } from '../../web/src/offline/quests-cache.ts';
 import { companionPetStore } from '../../web/src/lib/collection/companion-pet-store.ts';
 import { standingCache } from '../../web/src/offline/standing-cache.ts';
+import { weeklyGoalCache } from '../../web/src/offline/weekly-goal-cache.ts';
 import { STAT_FAMILIES, statFamilyCache } from '../../web/src/offline/stats-cache.ts';
 import { forgetUserDeviceData, forgetUserProgressData } from '../../web/src/offline/user-device-data.ts';
 import { installCardKey } from '../../web/src/pwa/install-state.ts';
@@ -117,6 +118,13 @@ async function writeEveryStore(userId: string): Promise<void> {
   questsCache.save(local, userId, { quests: [], progress: [], completions: [], exerciseNames: {} });
   saveLastSeenNumber(local, userId, 'total-level', 12);
   local.setItem(`gainscape.seen-levels.v1.${userId}`, JSON.stringify({ userId, value: { totalLevel: 12 } }));
+  weeklyGoalCache.save(local, userId, {
+    weekStart: '2026-10-19',
+    goal: 3,
+    sessionsThisWeek: 1,
+    streakWeeks: 0,
+    nextGoal: null,
+  });
   for (const family of STAT_FAMILIES) statFamilyCache(family).save(local, userId, { entry: [] });
   local.setItem(`gainscape.stats.v1.${userId}`, JSON.stringify({ userId, value: {} }));
   companionPetStore.save(local, userId, 'pet-item');

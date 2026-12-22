@@ -23,6 +23,7 @@ import { eraseStoredEnrollment } from './enrollment-store.ts';
 import { programListCache } from './program-list-cache.ts';
 import { questsCache } from './quests-cache.ts';
 import { standingCache } from './standing-cache.ts';
+import { weeklyGoalCache } from './weekly-goal-cache.ts';
 import { forgetStatsCache } from './stats-cache.ts';
 
 interface UserDevice {
@@ -45,6 +46,7 @@ export async function forgetUserProgressData(device: UserDevice, userId: string)
   collectionCache.forget(storage, userId);
   questsCache.forget(storage, userId);
   forgetStatsCache(storage, userId);
+  weeklyGoalCache.forget(storage, userId);
   forgetSessionBaseline(storage, userId);
   forgetDismissedSummaries(storage, userId);
   forgetFinishOutcomeOf(device.sessionStorage, userId);

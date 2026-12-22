@@ -17,6 +17,7 @@ import {
   pickedDay,
   programLoadStatus,
   programStatusText,
+  savedProgramLoadStatus,
   secondDayChoices,
   positionLabel,
   type PrescriptionCard,
@@ -465,6 +466,19 @@ describe('program load status', () => {
 
   it('is failed when a refresh fails with nothing cached', () => {
     expect(programLoadStatus({ hasCachedEnrollment: false, refresh: 'failed' })).toBe('failed');
+  });
+});
+
+describe('program load status from the saved copy', () => {
+  it('knows at once that a lifter follows nothing when the server said so before', () => {
+    expect(savedProgramLoadStatus('refreshing', { refreshed: true })).toBe('none');
+    expect(savedProgramLoadStatus('failed', { refreshed: true })).toBe('none');
+  });
+
+  it('keeps the live status for a cached program or when the server never answered', () => {
+    expect(savedProgramLoadStatus('cached', { refreshed: true })).toBe('cached');
+    expect(savedProgramLoadStatus('refreshing', { refreshed: false })).toBe('refreshing');
+    expect(savedProgramLoadStatus('failed', { refreshed: false })).toBe('failed');
   });
 });
 
