@@ -56,3 +56,18 @@ export function fieldAfter<T>(fields: readonly T[], current: T): T | null {
   if (index === -1) return null;
   return fields[index + 1] ?? null;
 }
+
+const CARET_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
+
+export function movesTheCaret(key: string): boolean {
+  return CARET_KEYS.has(key);
+}
