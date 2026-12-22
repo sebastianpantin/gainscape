@@ -34,6 +34,21 @@ function useWaitedLongEnough(): boolean {
   return waited;
 }
 
+const TEXT_FONTS = ['1em "Silkscreen"', '1em "IBM Plex Mono"'];
+
+function useFontsSettled(): boolean {
+  const [settled, setSettled] = useState(() => TEXT_FONTS.every((font) => document.fonts.check(font)));
+  useEffect(() => {
+    if (settled) return;
+    let active = true;
+    void Promise.allSettled(TEXT_FONTS.map((font) => document.fonts.load(font))).then(() => active && setSettled(true));
+    return () => {
+      active = false;
+    };
+  }, [settled]);
+  return settled;
+}
+
 export function useSettledSections({
   userId,
   today,
@@ -44,6 +59,7 @@ export function useSettledSections({
   programLoadStatus,
 }: SettledSectionsInput): number {
   const waited = useWaitedLongEnough();
+  const fontsSettled = useFontsSettled();
   const profilePending = useQuery(profileQuery(userId)).isPending;
   const exercisesPending = useQuery(exerciseListLoadQuery(userId)).isPending;
   const programsPending = useQuery(programsQuery(userId)).isPending;
@@ -64,7 +80,7 @@ export function useSettledSections({
   const highlightsSettled = !recordsPending && !exercisesPending && !dropPending && !(lapsed && olderWorkoutPending);
   const sectionsSettled = settledSectionCount(
     [
-      programSettled,
+      fontsSettled && programSettled,
       todaySettled && weeklyGoalSettled,
       trainedDatesSettled,
       !programsPending,

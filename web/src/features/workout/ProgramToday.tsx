@@ -88,7 +88,7 @@ export function ProgramToday({ program, exercises, unit, disabled, onStart, onSk
         </Link>
       </div>
       <button
-        className="button primary big program-start"
+        className="button primary big"
         type="button"
         disabled={disabled}
         onClick={() => onStart(dayStartFrom(program, position, lastLogged))}
