@@ -1,3 +1,12 @@
+- prs: [269, 273, 274]
+  version: 0.33.0
+  date: 2026-12-22
+  title: Earn your title
+  items:
+    - Achievement diaries are here. Four of them, Iron, Rafters, Road and Adventurer's, each have an easy, medium, hard and elite tier. Finish every task in a tier to claim its title, and it is yours to keep. Find them under Diaries on the Skills tab. Workouts you have already logged count.
+    - Wear a title and it shows under your name on your profile, for your friends too. Each diary you start also puts a book on a shelf in your gym, and it grows with every title you claim.
+    - Do a past workout again. Repeat this workout in History opens a new workout with the same exercises, weights and reps, ready to tick off. It works for cardio and timed holds too.
+    - Start workout now sits right under your gym and is there as soon as Train opens. Nothing on the screen jumps around while the rest loads.
 - prs: [264, 266, 267, 268, 270, 271]
   version: 0.32.0
   date: 2026-12-22
